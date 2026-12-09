@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "P": "gtceu:bronze_plate",
+    "B": "minecraft:bricks",
+    "F": "minecraft:furnace"
+  },
+  "pattern": [
+    "PPP",
+    "P P",
+    "BFB"
+  ],
+  "result": {
+    "id": "gtceu:lp_steam_solid_boiler"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "P": "gtceu:bronze_pipe_normal_fluid",
+    "C": "gtceu:basic_electronic_circuit",
+    "R": "gtceu:tin_rotor",
+    "M": "gtceu:lv_machine_hull",
+    "E": "gtceu:lv_electric_motor",
+    "W": "gtceu:tin_cable_gt_single"
+  },
+  "pattern": [
+    "PCP",
+    "RMR",
+    "EWE"
+  ],
+  "result": {
+    "id": "gtceu:lv_steam_turbine"
+  }
+}

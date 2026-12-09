@@ -9,5 +9,13 @@
   "gtceu.status.boiler": "burn %s/%s ticks, temperature %s/%s, water %s/%s mB, steam %s/%s mB, dry %s",
   "gtceu.status.macerator": "EU %s/%s, progress %s/%s, input %s, output %s",
   "gtceu.status.turbine": "steam %s/%s mB, EU %s/%s, progress %s/%s, distilled water %s/%s mB",
-  "item.gtceu.crushed_iron_ore": "Crushed Iron Ore"
+  "item.gtceu.crushed_iron_ore": "Crushed Iron Ore",
+  "item.gtceu.bronze_plate": "Bronze Plate",
+  "item.gtceu.tin_rotor": "Tin Rotor",
+  "item.gtceu.tin_cable_gt_single": "1x Tin Cable",
+  "item.gtceu.bronze_pipe_normal_fluid": "Normal Bronze Fluid Pipe",
+  "item.gtceu.lv_machine_hull": "LV Machine Hull",
+  "item.gtceu.lv_electric_motor": "LV Electric Motor",
+  "item.gtceu.lv_electric_piston": "LV Electric Piston",
+  "item.gtceu.basic_electronic_circuit": "Basic Electronic Circuit"
 }

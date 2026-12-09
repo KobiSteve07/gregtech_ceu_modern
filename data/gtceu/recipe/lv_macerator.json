@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "P": "gtceu:lv_electric_piston",
+    "E": "gtceu:lv_electric_motor",
+    "G": "minecraft:diamond",
+    "W": "gtceu:tin_cable_gt_single",
+    "M": "gtceu:lv_machine_hull",
+    "C": "gtceu:basic_electronic_circuit"
+  },
+  "pattern": [
+    "PEG",
+    "WWM",
+    "CCW"
+  ],
+  "result": {
+    "id": "gtceu:lv_macerator"
+  }
+}
