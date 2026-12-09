@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "minecraft:item/repeater"
+    "layer0": "gtceu:item/basic_electronic_circuit"
   }
 }

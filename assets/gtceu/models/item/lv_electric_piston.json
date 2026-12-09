@@ -1,3 +1,6 @@
 {
-  "parent": "minecraft:block/piston"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "gtceu:item/lv_electric_piston"
+  }
 }

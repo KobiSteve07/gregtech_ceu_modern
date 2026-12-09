@@ -35,6 +35,27 @@ No `en_us.json`, model or blockstate is copied: GT generates those from code, so
 ones below are written by the script (and their wording is GT's own, from
 `assets/gtceu/lang/en_us.json`, which was read for the names).
 
+## Derived from the jar for the eight crafting components (7 files)
+
+The recipe ingredients (`bronze_plate` … `basic_electronic_circuit`) ship real
+textures from the same jar, written to `assets/gtceu/textures/item/` by a one-off
+PIL pass:
+
+| File | Jar source | Processing |
+|---|---|---|
+| `bronze_plate.png` | `item/material_sets/metallic/plate{,_secondary,_overlay}.png` | composited, tinted with GT bronze `0xffc370` |
+| `tin_rotor.png` | `item/material_sets/dull/rotor{,_secondary,_overlay}.png` | composited, tinted with GT tin `0xfafeff` |
+| `tin_cable_gt_single.png` | `block/cable/insulation_3.png` | tinted with GT tin `0xfafeff` |
+| `bronze_pipe_normal_fluid.png` | `block/pipe/pipe_normal_in.png` | tinted with GT bronze `0xffc370` |
+| `lv_electric_motor.png`, `lv_electric_piston.png`, `basic_electronic_circuit.png` | `item/<name>.png` | verbatim (GT ships them pre-coloured) |
+
+GT tints its material-item masks at render time through the item colour
+(`TagPrefixItem.tintColor`); a 26.3 item model cannot name a tint source, so the
+tint is baked in. The material colours are the jar's own (`FirstDegreeMaterials`
+bronze, `ElementMaterials` tin; bronze's icon set is metallic, tin's the default
+dull). The hull item model is a `cube_bottom_top` over the carried LV casing
+textures, matching the jar's `models/block/casings/voltage/lv.json` slots.
+
 ## Written by `tools/assemble_content.py`
 
 | File | Rewritten from | Note |
@@ -56,7 +77,9 @@ ones below are written by the script (and their wording is GT's own, from
 - The **emissive** overlays (`*_emissive.png`): 26.3 has no `forge_data` block-light
   element; the model is drawn with the overlay and no glow (a deviation).
 - The **material tint**: GT tints its casing and item textures through `tintindex`;
-  a content block in Horizon cannot name a tint source, so the textures render as they
-  ship (a deviation, visible as slightly flatter colours).
+  a content block in Horizon cannot name a tint source, so the block textures render
+  as they ship (a deviation, visible as slightly flatter colours). The eight
+  component-item masks are the exception: their tint is baked in at write time (see
+  above).
 - The **item models of the other 2,700 items**, the **1,555 other blockstates**, the
-  multiblocks, covers, cables/pipes and tools: gaps (see `../notes.md`).
+  multiblocks, covers, the other cables/pipes and tools: gaps (see `../notes.md`).

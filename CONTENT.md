@@ -66,8 +66,10 @@ Fidelity notes:
   obtainability yet**: their own recipes chain into the material system (plates from
   ingots, ingots from ore smelting) and the ore worldgen, neither of which this slice
   carries. They are creative-mode ingredients until that lands.
-- Item models borrow vanilla textures as placeholders; GregTech's material-tint texture
-  system is not carried.
+- Item models carry real GregTech textures from the 7.0.2 jar: the plate/rotor masks
+  pre-tinted with GT's own bronze/tin colours, the motor/piston/circuit textures
+  verbatim, the hull as an LV-casing cube. The runtime material-tint system itself is
+  not carried — the tint is baked in; see [`SOURCE.md`](SOURCE.md).
 - No recipe-unlock advancements ship, so the recipes are visible in the recipe book
   without playing through unlocks.
 
