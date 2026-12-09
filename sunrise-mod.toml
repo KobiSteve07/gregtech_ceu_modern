@@ -1,7 +1,7 @@
 id = "gtceu"
 name = "GregTech CEu Modern"
 version = "0.2.0"
-description = """A port of GregTech CEu Modern for Horizon: its opening power chain — a low
+description = """A port of GregTech CEu Modern for Sunrise: its opening power chain — a low
 pressure steam solid boiler, an LV steam turbine and an LV macerator — with the mod's own
 numbers (12 mB of steam at 100 °C from 640 mB of water a step, 640 mB of steam into 320 EU,
 one iron ore into two crushed iron ore for 800 EU), its steam/water tanks and EU buffers,
@@ -24,5 +24,5 @@ capabilities = ["registries"]
 
 [native]
 game = "26.3"
-horizon = "0b14f8acfd97fa2c750e42795249dcc981178ca4"
+sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

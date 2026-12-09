@@ -26,12 +26,12 @@ pub mod runtime;
 use std::sync::Mutex;
 
 use mod_api::{
-    self, BlockEntityPart, BlockEntityTickEvent, BlockEntityTicksEvent, BlockPart, BlockState,
-    BlockUpdateFlags, Command, CommandArgumentValue, Compound, Direction, ExplosionInteraction,
-    ExplosionSettings, Flow, Hand, Hooks, HostSide, HostTransaction, Identifier, InteractionResult,
-    ItemKey, ItemPlace, ItemResource, ItemStack, LevelRef, ModContainer, ModEnergyBuffer,
-    ModFluidTanks, PlayerRef, Registrar, RegistrationContext, RightClickBlockEvent,
-    RunModCommandEvent, ServerHost, StateForPlacementEvent, Tag, Text,
+    self, BlockEntityPart, BlockEntityTickEvent, BlockPart, BlockState, BlockUpdateFlags, Command,
+    CommandArgumentValue, Compound, Direction, ExplosionInteraction, ExplosionSettings, Flow, Hand,
+    Hooks, HostSide, HostTransaction, Identifier, InteractionResult, ItemKey, ItemPlace,
+    ItemResource, ItemStack, LevelRef, ModContainer, ModEnergyBuffer, ModFluidTanks, PlayerRef,
+    Registrar, RegistrationContext, RightClickBlockEvent, ServerHost, StateForPlacementEvent, Tag,
+    Text,
 };
 
 use crate::runtime::{
@@ -119,7 +119,8 @@ fn read_tanks(nbt: &Compound, count: usize) -> Vec<Tank> {
     tanks
 }
 
-fn write_tanks(nbt: &mut Compound, tanks: &[Tank]) {
+/// The `fluids` list tag for `tanks`, in the shape the engine saves them.
+fn tanks_tag(tanks: &[Tank]) -> Tag {
     let list = tanks
         .iter()
         .map(|(fluid, amount)| {
@@ -132,7 +133,16 @@ fn write_tanks(nbt: &mut Compound, tanks: &[Tank]) {
             Tag::Compound(map)
         })
         .collect();
-    nbt.insert(KEY_FLUIDS.into(), Tag::List(list));
+    Tag::List(list)
+}
+
+fn write_tanks(nbt: &mut Compound, tanks: &[Tank]) {
+    nbt.insert(KEY_FLUIDS.into(), tanks_tag(tanks));
+}
+
+/// One saved integer key on a live block entity view.
+fn set_int(view: &mut mod_api::BlockEntityView<'_>, key: &str, value: i32) {
+    let _ = view.set_nbt(key.into(), Some(Tag::Int(value)));
 }
 
 /// The amount in one tank, and nothing where it holds another fluid.
@@ -158,15 +168,11 @@ fn set_tank(tanks: &mut [Tank], index: usize, fluid: &str, amount: i32) {
     }
 }
 
-/// The level being ticked now, for the writes a block entity's own tick needs.
-fn ticking_level(host: &mut dyn ServerHost) -> Option<LevelRef> {
-    let levels = host.levels().list_levels();
-    levels.into_iter().find(|level| level.in_place(host))
-}
-
 /// The block id at `pos`, if the position is loaded.
 fn block_at(host: &dyn mod_api::Host, level: LevelRef, pos: [i32; 3]) -> Option<String> {
-    level.block(host, pos).map(|block| block.id(host))
+    level
+        .block(host, pos)
+        .and_then(|block| block.id(host).map(str::to_owned))
 }
 
 /// The saved compound of the block entity at `pos`.
@@ -192,7 +198,7 @@ fn is_machine(block: &str) -> bool {
 #[derive(Default)]
 struct Mod;
 
-#[mod_api::horizon_mod]
+#[mod_api::sunrise_mod]
 impl Hooks for Mod {
     /// Declare the three machines' block entities, slots, tanks and buffers.
     /// The blocks themselves come from `data/gtceu/horizon/block/`; a type may
@@ -229,6 +235,7 @@ impl Hooks for Mod {
                 faces: std::array::from_fn(|_| vec![BOILER_FUEL]),
                 inputs: vec![BOILER_FUEL],
                 outputs: vec![],
+                insert_rules: vec![],
                 menu: None,
             },
         );
@@ -239,6 +246,7 @@ impl Hooks for Mod {
                 faces: std::array::from_fn(|_| all(2)),
                 inputs: vec![MACERATOR_INPUT],
                 outputs: vec![MACERATOR_OUTPUT],
+                insert_rules: vec![],
                 menu: None,
             },
         );
@@ -283,21 +291,64 @@ impl Hooks for Mod {
     }
 
     /// `/gtceu status|take|fill`: the readout, the output pickup and the
-    /// harness fill, typed instead of the retired string parser.
+    /// harness fill. Sunrise binds one executor per usage, so each carries its
+    /// own body instead of a central dispatcher.
     fn register_commands(
         &self,
         _: &mut dyn ServerHost,
         event: &mut mod_api::RegisterCommandsEvent<'_>,
     ) {
-        event
-            .commands
-            .push(Command::new("gtceu status <pos:block_pos> [tag:word]"));
-        event
-            .commands
-            .push(Command::new("gtceu take <pos:block_pos>"));
-        event
-            .commands
-            .push(Command::new("gtceu fill <pos:block_pos> <amount:integer>"));
+        event.commands.push(
+            Command::new("gtceu status <pos:block_pos> [tag:word]").executes(
+                |host, _source, invocation| {
+                    let Some(pos) = block_pos(invocation) else {
+                        return Ok(0);
+                    };
+                    let Some(level) = command_level(host, invocation) else {
+                        return Ok(0);
+                    };
+                    let tag = argument_text(invocation, "tag").unwrap_or_default();
+                    let line = status_text(host, level, pos, &tag);
+                    feedback(host, line);
+                    Ok(1)
+                },
+            ),
+        );
+        event.commands.push(
+            Command::new("gtceu take <pos:block_pos>").executes(|host, source, invocation| {
+                let Some(pos) = block_pos(invocation) else {
+                    return Ok(0);
+                };
+                let Some(level) = command_level(host, invocation) else {
+                    return Ok(0);
+                };
+                let player = match source {
+                    mod_api::CommandSource::Player { player, .. } => Some(*player),
+                    _ => None,
+                };
+                let line = take_output(host, level, pos, player);
+                feedback(host, line);
+                Ok(1)
+            }),
+        );
+        event.commands.push(
+            Command::new("gtceu fill <pos:block_pos> <amount:integer>").executes(
+                |host, _source, invocation| {
+                    let Some(pos) = block_pos(invocation) else {
+                        return Ok(0);
+                    };
+                    let Some(amount) = argument_int(invocation, "amount") else {
+                        return Ok(0);
+                    };
+                    let Some(level) = command_level(host, invocation) else {
+                        return Ok(0);
+                    };
+                    let line = fill_tank(host, level, pos, amount);
+                    feedback(host, line);
+                    Ok(1)
+                },
+            ),
+        );
     }
 
     /// A right click on a machine: insert fuel or ore, or read the machine.
@@ -395,62 +446,6 @@ impl Hooks for Mod {
         Flow::Cancel
     }
 
-    /// Run one registered `/gtceu` usage after the dispatcher parsed it.
-    fn run_mod_command(
-        &self,
-        host: &mut dyn ServerHost,
-        event: &mut RunModCommandEvent<'_>,
-    ) -> Flow {
-        let Some(dimension) = event.command.dimension.id(host) else {
-            return Flow::Continue;
-        };
-        let Some(level) = host.level(&dimension) else {
-            return Flow::Continue;
-        };
-        let source_player = match event.source {
-            mod_api::CommandSource::Player { player, .. } => Some(*player),
-            _ => None,
-        };
-        match event.command.literals.as_slice() {
-            [root, action] if root == "gtceu" && action == "status" => {
-                let Some(pos) = block_pos(event.command.argument("pos")) else {
-                    return Flow::Continue;
-                };
-                let tag = match event.command.argument("tag") {
-                    Some(CommandArgumentValue::String(tag)) => tag.clone(),
-                    _ => String::new(),
-                };
-                let line = status_text(host, level, pos, &tag);
-                feedback(host, line);
-                event.cancelled = true;
-                Flow::Cancel
-            }
-            [root, action] if root == "gtceu" && action == "take" => {
-                let Some(pos) = block_pos(event.command.argument("pos")) else {
-                    return Flow::Continue;
-                };
-                let line = take_output(host, level, pos, source_player);
-                feedback(host, line);
-                event.cancelled = true;
-                Flow::Cancel
-            }
-            [root, action] if root == "gtceu" && action == "fill" => {
-                let Some(pos) = block_pos(event.command.argument("pos")) else {
-                    return Flow::Continue;
-                };
-                let Some(CommandArgumentValue::Integer(amount)) = event.command.argument("amount")
-                else {
-                    return Flow::Continue;
-                };
-                let line = fill_tank(host, level, pos, *amount);
-                feedback(host, line);
-                event.cancelled = true;
-                Flow::Cancel
-            }
-            _ => Flow::Continue,
-        }
-    }
-
     /// After every level tick: push steam and EU into the neighbouring machine.
     /// A block entity is out of the world during its own tick, so this is the
     /// only point where both ends of the transfer can be read and written.
@@ -497,18 +492,52 @@ fn dimension_id(dimension: mod_api::LevelDimension) -> Option<String> {
 }
 
 fn item_id(host: &dyn mod_api::Host, item: ItemKey) -> String {
-    item.id(host)
+    item.id(host).map(str::to_owned).unwrap_or_default()
 }
 
-fn block_pos(argument: Option<&CommandArgumentValue>) -> Option<[i32; 3]> {
-    match argument {
+/// The level a command executes in, after `execute in`.
+fn command_level(
+    host: &mut dyn ServerHost,
+    invocation: &mod_api::CommandInvocation,
+) -> Option<LevelRef> {
+    let dimension = invocation.dimension.id(host)?;
+    host.level(dimension)
+}
+
+fn invocation_argument<'a>(
+    invocation: &'a mod_api::CommandInvocation,
+    name: &str,
+) -> Option<&'a CommandArgumentValue> {
+    invocation
+        .arguments
+        .iter()
+        .find(|argument| argument.name == name)
+        .map(|argument| &argument.value)
+}
+
+fn block_pos(invocation: &mod_api::CommandInvocation) -> Option<[i32; 3]> {
+    match invocation_argument(invocation, "pos") {
         Some(CommandArgumentValue::BlockPos(pos)) => Some(*pos),
         _ => None,
     }
 }
 
+fn argument_int(invocation: &mod_api::CommandInvocation, name: &str) -> Option<i32> {
+    match invocation_argument(invocation, name) {
+        Some(CommandArgumentValue::Integer(value)) => Some(*value),
+        _ => None,
+    }
+}
+
+fn argument_text(invocation: &mod_api::CommandInvocation, name: &str) -> Option<String> {
+    match invocation_argument(invocation, name) {
+        Some(CommandArgumentValue::String(value)) => Some(value.clone()),
+        _ => None,
+    }
+}
+
 fn feedback(host: &mut dyn ServerHost, line: String) {
-    let _ = host.commands().feedback(Text::literal(line));
+    let _ = host.commands().feedback(Text::literal(line), false);
 }
 
 /// The engine's fuel value (`minecraft:cooking_fuel.burn_time`), 0 if none.
@@ -533,55 +562,42 @@ fn say(host: &mut dyn ServerHost, player: PlayerRef, line: String) {
 #[derive(Clone, Copy)]
 struct MachinePart;
 
-/// Which machine a block entity is, copied out of its id before the tick
-/// borrows the entity mutably.
-#[derive(Clone, Copy)]
-enum Kind {
-    Boiler,
-    Turbine,
-    Macerator,
-}
-
-#[mod_api::horizon_part]
+#[mod_api::sunrise_part]
 impl BlockPart for MachinePart {
     /// A placed machine faces the player, as GT's `setPlacedBy` gives it:
-    /// `Direction.fromYRot(yaw).getOpposite()`.
+    /// `Direction.fromYRot(yaw).getOpposite()`. A non-player placement source
+    /// faces north.
     fn state_for_placement(
         &self,
-        level: &dyn mod_api::LevelHost,
+        level: mod_api::LevelSide<'_>,
         event: &mut StateForPlacementEvent<'_>,
     ) -> Option<Option<BlockState>> {
-        let facing = facing_for_yaw(event.context.yaw);
-        level
-            .state_with_property(event.state, FACING, facing)
-            .map(Some)
+        let yaw = match &event.context.source {
+            mod_api::PlacementSource::Player { yaw, .. } => *yaw,
+            _ => 0.0,
+        };
+        let facing = facing_for_yaw(yaw);
+        // The level's state builder, whichever side asked.
+        match level {
+            mod_api::LevelSide::Server(level) | mod_api::LevelSide::Client(level) => level
+                .state_with_property(event.state, FACING, facing)
+                .map(Some),
+        }
     }
 }
 
-#[mod_api::horizon_part]
+#[mod_api::sunrise_part]
 impl BlockEntityPart for MachinePart {
-    /// All three machines tick on the server (`EntityBlock.getTicker`).
-    fn block_entity_ticks(&self, _: &dyn mod_api::Host, event: &mut BlockEntityTicksEvent<'_>) {
-        if is_machine(event.block) {
-            event.ticks = true;
-        }
-    }
-
-    /// One server tick of a machine.
-    fn block_entity_tick(&self, host: &mut dyn ServerHost, event: &mut BlockEntityTickEvent<'_>) {
-        let pos = event.pos;
-        let level = ticking_level(host);
-        let kind = match event.entity.id() {
-            BOILER => Some(Kind::Boiler),
-            TURBINE => Some(Kind::Turbine),
-            MACERATOR => Some(Kind::Macerator),
-            _ => None,
-        };
-        match kind {
-            Some(Kind::Boiler) => tick_boiler(host, level, pos, &mut event.entity),
-            Some(Kind::Turbine) => tick_turbine(host, level, pos, &mut event.entity),
-            Some(Kind::Macerator) => tick_macerator(host, level, pos, &mut event.entity),
-            None => {}
+    /// One server tick of a machine. The Part's subscription to this hook is
+    /// what makes the three machine types tick; Sunrise has no separate
+    /// "does this block tick" declaration.
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        let id = event.subject.with_view(|view| view.id().to_owned());
+        match id.as_deref() {
+            Some(BOILER) => tick_boiler(&mut event.subject),
+            Some(TURBINE) => tick_turbine(&mut event.subject),
+            Some(MACERATOR) => tick_macerator(&mut event.subject),
+            _ => {}
         }
     }
 }
@@ -616,13 +632,7 @@ fn boiler_from(nbt: &Compound) -> Boiler {
     .clamped()
 }
 
-fn store_boiler(nbt: &mut Compound, boiler: &Boiler) {
-    write_int(nbt, KEY_TEMPERATURE, boiler.temperature as i32);
-    write_int(nbt, KEY_BURN, boiler.burn as i32);
-    write_int(nbt, KEY_BURN_TOTAL, boiler.burn_total as i32);
-    write_int(nbt, KEY_TICKS, boiler.ticks as i32);
-    write_int(nbt, KEY_COOLDOWN, boiler.cooldown as i32);
-    write_int(nbt, KEY_DRY, i32::from(boiler.dry));
+fn store_boiler(scope: &mut mod_api::BlockEntityScope<'_>, boiler: &Boiler) {
     let water = if boiler.water_mb > 0 {
         Some(WATER.to_owned())
     } else {
@@ -633,65 +643,71 @@ fn store_boiler(nbt: &mut Compound, boiler: &Boiler) {
     } else {
         None
     };
-    write_tanks(
-        nbt,
-        &[
-            (water, boiler.water_mb.clamp(0, WATER_TANK_MB)),
-            (steam, boiler.steam_mb.clamp(0, STEAM_TANK_MB)),
-        ],
-    );
+    let tanks: [Tank; 2] = [
+        (water, boiler.water_mb.clamp(0, WATER_TANK_MB)),
+        (steam, boiler.steam_mb.clamp(0, STEAM_TANK_MB)),
+    ];
+    let _ = scope.with_view(|mut view| {
+        set_int(&mut view, KEY_TEMPERATURE, boiler.temperature as i32);
+        set_int(&mut view, KEY_BURN, boiler.burn as i32);
+        set_int(&mut view, KEY_BURN_TOTAL, boiler.burn_total as i32);
+        set_int(&mut view, KEY_TICKS, boiler.ticks as i32);
+        set_int(&mut view, KEY_COOLDOWN, boiler.cooldown as i32);
+        set_int(&mut view, KEY_DRY, i32::from(boiler.dry));
+        let _ = view.set_nbt(KEY_FLUIDS.into(), Some(tanks_tag(&tanks)));
+    });
 }
 
 /// One tick of the boiler: load the fuel slot when idle, heat, make steam.
-fn tick_boiler(
-    host: &mut dyn ServerHost,
-    level: Option<LevelRef>,
-    pos: [i32; 3],
-    entity: &mut mod_api::ModBlockEntityView<'_>,
-) {
-    let mut boiler = boiler_from(&entity.nbt);
-    if !boiler.burning()
-        && let Some(stack) = entity.items.get(BOILER_FUEL).and_then(Option::clone)
-    {
-        let burn = burn_ticks_for(fuel_burn_time(host, &stack));
-        if boiler.ignite(burn) {
-            consume_fuel(host, entity, &stack);
+fn tick_boiler(scope: &mut mod_api::BlockEntityScope<'_>) {
+    let Some((mut boiler, fuel, pos, level)) = scope.with_view(|view| {
+        (
+            boiler_from(view.nbt()),
+            view.item_slot(BOILER_FUEL as u32).and_then(|slot| slot.to_owned()),
+            view.position(),
+            view.level(),
+        )
+    }) else {
+        return;
+    };
+    // Ignite from the fuel slot when idle, and consume one as GT's
+    // `StackUtil.shrinkForContainer` does: a container item (a lava bucket's
+    // bucket) takes its place when the stack runs out.
+    if !boiler.burning() {
+        if let Some(stack) = fuel.as_ref() {
+            let burn = {
+                let host = scope.host();
+                burn_ticks_for(fuel_burn_time(host, stack))
+            };
+            if boiler.ignite(burn) {
+                let next = {
+                    let host = scope.host();
+                    let remainder = host.item_crafting_remainder(stack);
+                    let left = stack.count().saturating_sub(1);
+                    if left > 0 {
+                        let mut kept = stack.clone();
+                        let _ = kept.set_count(left);
+                        Some(kept)
+                    } else {
+                        remainder
+                    }
+                };
+                let _ =
+                    scope.with_view(|mut view| view.set_item_slot(BOILER_FUEL as u32, next));
+            }
         }
     }
     let before = boiler;
     let step = boiler.tick();
-    store_boiler(&mut entity.nbt, &boiler);
-    if let Some(level) = level {
-        switch_status(host, level, pos, boiler.burning());
-    }
+    store_boiler(scope, &boiler);
+    switch_status(scope.host(), level, pos, boiler.burning());
     if step.exploded {
-        if let Some(level) = level {
-            explode(host, level, pos);
-        }
+        explode(scope.host(), level, pos);
         return;
     }
-    if before.steam_mb != boiler.steam_mb
-        && let Some(level) = level
-    {
+    if before.steam_mb != boiler.steam_mb {
         queue_push(level, pos, Push::Steam);
     }
-}
-
-/// `StackUtil.shrinkForContainer`: one item is consumed and a container item
-/// (a lava bucket's bucket) takes its place when the stack runs out.
-fn consume_fuel(
-    host: &dyn mod_api::Host,
-    entity: &mut mod_api::ModBlockEntityView<'_>,
-    stack: &ItemStack,
-) {
-    let remainder = host.item_crafting_remainder(stack);
-    let left = stack.count() - 1;
-    entity.items[BOILER_FUEL] = if left > 0 {
-        let mut kept = stack.clone();
-        kept.set_count(left).ok().map(|()| kept)
-    } else {
-        remainder
-    };
 }
 
 /// `IExplosionMachine.doExplosion`: the block goes first, then the blast.
@@ -735,9 +751,7 @@ fn turbine_from(nbt: &Compound) -> Turbine {
     .clamped()
 }
 
-fn store_turbine(nbt: &mut Compound, turbine: &Turbine) {
-    write_int(nbt, KEY_ENERGY, turbine.energy);
-    write_int(nbt, KEY_PROGRESS, turbine.progress as i32);
+fn store_turbine(scope: &mut mod_api::BlockEntityScope<'_>, turbine: &Turbine) {
     let steam = if turbine.steam_mb > 0 {
         Some(STEAM.to_owned())
     } else {
@@ -748,30 +762,29 @@ fn store_turbine(nbt: &mut Compound, turbine: &Turbine) {
     } else {
         None
     };
-    write_tanks(
-        nbt,
-        &[
-            (steam, turbine.steam_mb.clamp(0, TURBINE_STEAM_TANK_MB)),
-            (water, turbine.water_mb.clamp(0, TURBINE_OUTPUT_TANK_MB)),
-        ],
-    );
+    let tanks: [Tank; 2] = [
+        (steam, turbine.steam_mb.clamp(0, TURBINE_STEAM_TANK_MB)),
+        (water, turbine.water_mb.clamp(0, TURBINE_OUTPUT_TANK_MB)),
+    ];
+    let _ = scope.with_view(|mut view| {
+        set_int(&mut view, KEY_ENERGY, turbine.energy);
+        set_int(&mut view, KEY_PROGRESS, turbine.progress as i32);
+        let _ = view.set_nbt(KEY_FLUIDS.into(), Some(tanks_tag(&tanks)));
+    });
 }
 
 /// One tick of the turbine: burn steam into energy, 32 EU a tick.
-fn tick_turbine(
-    host: &mut dyn ServerHost,
-    level: Option<LevelRef>,
-    pos: [i32; 3],
-    entity: &mut mod_api::ModBlockEntityView<'_>,
-) {
-    let mut turbine = turbine_from(&entity.nbt);
+fn tick_turbine(scope: &mut mod_api::BlockEntityScope<'_>) {
+    let Some((mut turbine, pos, level)) = scope.with_view(|view| {
+        (turbine_from(view.nbt()), view.position(), view.level())
+    }) else {
+        return;
+    };
     let _ = turbine.tick();
-    store_turbine(&mut entity.nbt, &turbine);
-    if let Some(level) = level {
-        switch_status(host, level, pos, turbine.running());
-        if turbine.energy > 0 {
-            queue_push(level, pos, Push::Energy);
-        }
+    store_turbine(scope, &turbine);
+    switch_status(scope.host(), level, pos, turbine.running());
+    if turbine.energy > 0 {
+        queue_push(level, pos, Push::Energy);
     }
 }
 
@@ -787,21 +800,25 @@ fn macerator_from(nbt: &Compound) -> Macerator {
     .clamped()
 }
 
-fn store_macerator(nbt: &mut Compound, macerator: &Macerator) {
-    write_int(nbt, KEY_ENERGY, macerator.energy);
-    write_int(nbt, KEY_PROGRESS, macerator.progress as i32);
+fn store_macerator(scope: &mut mod_api::BlockEntityScope<'_>, macerator: &Macerator) {
+    let _ = scope.with_view(|mut view| {
+        set_int(&mut view, KEY_ENERGY, macerator.energy);
+        set_int(&mut view, KEY_PROGRESS, macerator.progress as i32);
+    });
 }
 
-/// The input item the recipe table knows, and whether its output fits.
-fn macerator_input(
+/// The result key the recipe table knows for the input, and whether its
+/// output fits beside what is already there.
+fn macerator_result(
     host: &dyn mod_api::Host,
-    entity: &mod_api::ModBlockEntityView<'_>,
+    input: Option<&ItemStack>,
+    output: Option<&ItemStack>,
 ) -> Option<ItemKey> {
-    let stack = entity.items.get(MACERATOR_INPUT).and_then(Option::as_ref)?;
-    let result = macerator_output(&stack.item().id(host))?;
+    let stack = input?;
+    let result = macerator_output(&stack.item().id(host)?)?;
     let result_key = host.item_key(&Identifier::parse_namespaced(result)?)?;
     let limit = host.max_stack_size(result_key).unwrap_or(64);
-    let fits = match entity.items.get(MACERATOR_OUTPUT).and_then(Option::as_ref) {
+    let fits = match output {
         None => true,
         Some(out) => out.item() == result_key && out.count() + MACERATOR_CRUSHED <= limit,
     };
@@ -810,45 +827,62 @@ fn macerator_input(
 
 /// One tick of the macerator: spend 2 EU a tick for 400 ticks, then two crushed
 /// ore out of one ore in.
-fn tick_macerator(
-    host: &mut dyn ServerHost,
-    level: Option<LevelRef>,
-    pos: [i32; 3],
-    entity: &mut mod_api::ModBlockEntityView<'_>,
-) {
-    let result = macerator_input(host, entity);
-    let mut macerator = macerator_from(&entity.nbt);
+fn tick_macerator(scope: &mut mod_api::BlockEntityScope<'_>) {
+    let Some((input, output, mut macerator, pos, level)) = scope.with_view(|view| {
+        (
+            view.item_slot(MACERATOR_INPUT as u32)
+                .and_then(|slot| slot.to_owned()),
+            view.item_slot(MACERATOR_OUTPUT as u32)
+                .and_then(|slot| slot.to_owned()),
+            macerator_from(view.nbt()),
+            view.position(),
+            view.level(),
+        )
+    }) else {
+        return;
+    };
+    let result = {
+        let host = scope.host();
+        macerator_result(host, input.as_ref(), output.as_ref())
+    };
     let step = macerator.tick(result.is_some());
-    if step == MaceratorStep::Finished
-        && let Some(result) = result
-    {
-        finish_maceration(host, entity, result);
+    if step == MaceratorStep::Finished {
+        if let Some(result) = result {
+            finish_maceration(scope, input, output, result);
+        }
     }
-    store_macerator(&mut entity.nbt, &macerator);
-    if let Some(level) = level {
-        switch_status(host, level, pos, macerator.progress > 0);
-    }
+    store_macerator(scope, &macerator);
+    switch_status(scope.host(), level, pos, macerator.progress > 0);
 }
 
 fn finish_maceration(
-    host: &dyn mod_api::Host,
-    entity: &mut mod_api::ModBlockEntityView<'_>,
+    scope: &mut mod_api::BlockEntityScope<'_>,
+    input: Option<ItemStack>,
+    output: Option<ItemStack>,
     result: ItemKey,
 ) {
-    let limit = host.max_stack_size(result).unwrap_or(64);
-    let merged = match entity.items.get(MACERATOR_OUTPUT).and_then(Option::clone) {
+    let limit = {
+        let host = scope.host();
+        host.max_stack_size(result).unwrap_or(64)
+    };
+    let merged = match output {
         Some(mut stack) => {
             let count = stack.count().saturating_add(MACERATOR_CRUSHED).min(limit);
-            stack.set_count(count).ok();
+            let _ = stack.set_count(count);
             Some(stack)
         }
         None => ItemStack::new(result, MACERATOR_CRUSHED.min(limit)),
     };
-    entity.items[MACERATOR_OUTPUT] = merged;
-    if let Some(input) = entity.items.get_mut(MACERATOR_INPUT).and_then(Option::take) {
-        let left = input.count().saturating_sub(1);
-        entity.items[MACERATOR_INPUT] = ItemStack::new(input.item(), left);
-    }
+    let next_input = input.and_then(|stack| {
+        let left = stack.count().saturating_sub(1);
+        ItemStack::new(stack.item(), left)
+    });
+    let _ = scope.with_view(|mut view| {
+        let _ = view.set_item_slot(MACERATOR_OUTPUT as u32, merged);
+        if let Some(stack) = next_input {
+            let _ = view.set_item_slot(MACERATOR_INPUT as u32, Some(stack));
+        }
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -862,7 +896,13 @@ fn switch_status(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], work
     if level.block_property(host, pos, STATUS).as_deref() == Some(wanted) {
         return;
     }
-    host.set_block_property(pos, STATUS, wanted);
+    let _ = level.set_block_property(
+        host,
+        pos,
+        STATUS,
+        wanted,
+        BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+    );
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1004,7 +1044,9 @@ fn insert(
     };
     let creative = player.is_creative(host).unwrap_or(false);
     host.transaction(|host, tx| {
-        let moved = target.insert(host, tx, &resource, held.count());
+        let moved = target
+            .insert(host, tx, &resource, held.count())
+            .unwrap_or(0);
         if moved > 0 && !creative {
             let _ = source.extract(host, tx, &resource, moved);
         }
@@ -1111,7 +1153,11 @@ fn take_output(
     let amount = handler.amount(host, MACERATOR_OUTPUT);
     let moved = host
         .transaction(|host, tx| {
-            Ok::<u32, ()>(handler.extract(host, tx, MACERATOR_OUTPUT, &resource, amount))
+            Ok::<u32, ()>(
+                handler
+                    .extract_at(host, tx, MACERATOR_OUTPUT, &resource, amount)
+                    .unwrap_or(0),
+            )
         })
         .unwrap_or(0);
     if moved == 0 {
