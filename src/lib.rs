@@ -879,9 +879,9 @@ fn finish_maceration(
     });
     let _ = scope.with_view(|mut view| {
         let _ = view.set_item_slot(MACERATOR_OUTPUT as u32, merged);
-        if let Some(stack) = next_input {
-            let _ = view.set_item_slot(MACERATOR_INPUT as u32, Some(stack));
-        }
+        // Unconditional: `None` clears the slot, so the last ore's consumption
+        // cannot leave a phantom stack behind to recipe against forever.
+        let _ = view.set_item_slot(MACERATOR_INPUT as u32, next_input);
     });
 }
 
