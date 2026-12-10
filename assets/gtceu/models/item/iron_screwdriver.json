@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "gtceu:item/tools/handle_screwdriver",
+    "layer1": "gtceu:item/tools/screwdriver_iron"
+  }
+}

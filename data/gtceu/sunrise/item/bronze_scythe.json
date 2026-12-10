@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:iron_hoe",
+  "components": {
+    "minecraft:max_damage": 575,
+    "minecraft:damage": 0
+  }
+}

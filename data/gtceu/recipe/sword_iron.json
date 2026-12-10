@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "gtceu:iron_plate",
+    "S": "minecraft:stick",
+    "f": "#gtceu:crafting_tools/file",
+    "h": "#gtceu:crafting_tools/hammer"
+  },
+  "pattern": [
+    " P ",
+    "fPh",
+    " S "
+  ],
+  "result": {
+    "id": "gtceu:iron_sword"
+  }
+}

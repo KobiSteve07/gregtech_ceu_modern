@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "gtceu:bronze_plate",
+    "T": "gtceu:bronze_screw",
+    "S": "gtceu:bronze_rod",
+    "f": "#gtceu:crafting_tools/file",
+    "h": "#gtceu:crafting_tools/hammer",
+    "d": "#gtceu:crafting_tools/screwdriver"
+  },
+  "pattern": [
+    "PfP",
+    "hPd",
+    "STS"
+  ],
+  "result": {
+    "id": "gtceu:bronze_wire_cutter"
+  }
+}

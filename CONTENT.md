@@ -24,22 +24,23 @@ own `c:ores/iron` holds).
 |---|---|
 | `assets/gtceu/blockstates/` | 4 (`iron_ore`, the three machines with 8 variants each) |
 | `assets/gtceu/models/block/` | 7 (4 machine models: idle + active for the boiler, turbine and macerator; 1 ore model) |
-| `assets/gtceu/models/item/` | 5 |
-| `assets/gtceu/items/` | 5 (26.3 item definitions) |
-| `assets/gtceu/textures/` | 23 carried from the jar (see [`SOURCE.md`](SOURCE.md)) |
-| `assets/gtceu/lang/` | 1 (`en_us.json`) |
+| `assets/gtceu/models/item/` | 52 (32 tools + 8 ingredient forms + the 12 component/ore/machine models) |
+| `assets/gtceu/items/` | 52 (26.3 item definitions, one per item) |
+| `assets/gtceu/textures/` | 23 carried from the jar + 8 component bakes + 103 tool textures (43 jar masks + 60 per-material baked tints; see [`SOURCE.md`](SOURCE.md)) |
+| `assets/gtceu/lang/` | 1 (`en_us.json`, 58 entries) |
 | `data/gtceu/sunrise/block/` | 4 |
-| `data/gtceu/sunrise/item/` | 9 (1 ore + 8 crafting components) |
+| `data/gtceu/sunrise/item/` | 48 (1 ore + 8 crafting components + 32 tools + 7 tool ingredients) |
 | `data/gtceu/loot_table/blocks/` | 4 (26.3 `"condition"` shape) |
-| `data/gtceu/recipe/` | 3 (the faithful machine recipes below) |
+| `data/gtceu/recipe/` | 35 (the 3 machine recipes below + 32 tool recipes) |
+| `data/gtceu/tags/item/crafting_tools/` | 3 (`file`, `hammer`, `screwdriver`) |
 | `data/minecraft/tags/block/mineable/` | 1 |
 | `data/c/tags/block/` | 2 |
-| `assets/gtceu/items/`, `assets/gtceu/models/item/` | 9 each (one per item) |
 | `sunrise-mod.toml` | the manifest (`api = "0.2"`, `side = "both"`, `capabilities = ["registries"]`, `[native]` pin) |
 
-`tools/assemble_content.py` wrote all of it (it targeted the retired `content/` folder;
-the files now live at the package root) and copies the 23 carried files;
-`python3 tools/assemble_content.py --check` fails if the tree is not what the jar gives.
+`tools/assemble_content.py` wrote the machine/ore content (it targeted the retired
+`content/` folder; the files now live at the package root) and copies the 23 carried
+files; `python3 tools/assemble_content.py --check` fails if the tree is not what the
+jar gives. `tools/assemble_tools.py` wrote the tool progression (re-runnable).
 
 ## Crafting recipes
 
@@ -73,10 +74,53 @@ Fidelity notes:
 - No recipe-unlock advancements ship, so the recipes are visible in the recipe book
   without playing through unlocks.
 
+## The hand-tool progression
+
+32 tools — the 16 `GTToolType` hand tools (file, hammer, sword, pickaxe, shovel, axe,
+hoe, scythe, mining hammer, spade, saw, wrench, knife, butchery knife, screwdriver,
+wire cutter) in **bronze and iron** — plus the 7 ingredient items their recipes need
+(`bronze_/iron_{ingot,rod,screw}`, `iron_plate`). Everything is transcribed from the
+7.0.2 jar, never invented; the provenance (recipe source, durability formula, template
+mapping, tint baking) is in [`SOURCE.md`](SOURCE.md).
+
+- **Recipes** (`data/gtceu/recipe/<type>_<material>.json`, 32 of them):
+  `ToolRecipeHandler.processTool` character for character, e.g. file
+  `" P "/" P "/" S "`, hammer `"II "/"IIS"/"II "`, pickaxe `"PII"/"fSh"/" S "`,
+  wrench `"PhP"/" P "/" P "`, wire cutter `"PfP"/"hPd"/"STS"`.
+- **The progression is real**: the lowercase `f`/`h`/`d` recipe symbols are GT's
+  tool-class tags, and this port defines `gtceu:crafting_tools/{file,hammer,screwdriver}`
+  over its own tools (`data/gtceu/tags/item/crafting_tools/`). File and hammer come
+  first; everything else is crafted with a file and a hammer in the grid (wire cutters
+  also want a screwdriver). Tag ingredients matched and were consumed with vanilla
+  crafting semantics — verified in game (ingot 10→8, plate/stick/file/hammer counts
+  exact).
+- **Durability**: `material durability × definition multiplier − 1` — bronze 192→191,
+  iron 256→255; the 3× types (mining hammer, spade, scythe) → bronze 575, iron 767.
+  Verified in game for all 16 bronze types.
+- **Templates**: attack damage and behaviour come from vanilla templates (the gap:
+  GT's own per-tool attack damage is not carried). The nugget-template tools
+  (wrench, file, screwdriver, wire cutter) carry `max_stack_size: 1` and both damage
+  components.
+- **Tints are baked per material**: GT tints its tool layers at render time; a 26.3
+  item model cannot name a runtime tint source, so each material's model names its own
+  baked copies of the grayscale head/overlay masks (`hammer_bronze.png` vs
+  `hammer_iron.png`; the pre-coloured wooden handle travels verbatim). Verified in
+  game: the bronze hammer icon reads warm (R−B ≈ +33) beside the iron hammer's
+  neutral (≈ +4), and no shot carries a missing-texture pixel.
+- **Runtime behaviours** (in `src/lib.rs`): the **wrench** rotates the machine's
+  `facing` on right-click (north→east→south→west; verified, persisted across restart).
+  The **hammer** toggles a persistent `active` int flag in the machine's NBT — GT's
+  `setActive` — which the boiler/turbine/macerator ticks read to idle themselves
+  (`recipe_logic_status` drops to `idle`, burn counters freeze). Verified in game:
+  halt froze the boiler's burn counter, resume restored ticking, halting a running
+  turbine flipped `working`→`idle`, and the flag survived quit → rejoin.
+
 ## What is not there
 
 No GUI textures (the slice has no screen), no emissive overlays (26.3 has no
-`forge_data` block light), no material tint (a content block cannot name a tint source),
-and none of the mod's other 1,555 blockstates or 2,700 items. The reasons and the model
-rewrites are in [`SOURCE.md`](SOURCE.md); the gap list is in
-[`notes.md`](notes.md).
+`forge_data` block light), no material tint on blocks (a content block cannot name a
+tint source), and none of the mod's other 1,555 blockstates or 2,700 items. Of the
+tools: the **power tools** (drills, wrenches, buzzsaws, chainsaws) are not carried —
+they need the EU-charged-item and power-unit system this slice does not carry — and
+the **crowbar** waits on its dye-only recipe. The reasons and the model rewrites are
+in [`SOURCE.md`](SOURCE.md); the gap list is in [`notes.md`](notes.md).

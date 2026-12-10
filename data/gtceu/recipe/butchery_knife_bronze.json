@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "gtceu:bronze_plate",
+    "S": "gtceu:bronze_rod",
+    "f": "#gtceu:crafting_tools/file",
+    "h": "#gtceu:crafting_tools/hammer"
+  },
+  "pattern": [
+    "PPf",
+    "PP ",
+    "Sh "
+  ],
+  "result": {
+    "id": "gtceu:bronze_butchery_knife"
+  }
+}

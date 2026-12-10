@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "S": "gtceu:bronze_rod",
+    "W": "minecraft:stick",
+    "f": "#gtceu:crafting_tools/file",
+    "h": "#gtceu:crafting_tools/hammer"
+  },
+  "pattern": [
+    " fS",
+    " Sh",
+    "W  "
+  ],
+  "result": {
+    "id": "gtceu:bronze_screwdriver"
+  }
+}

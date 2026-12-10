@@ -1,5 +1,10 @@
 //! GregTech CEu Modern for Horizon: the opening steam chain.
 //!
+//! The hand tools' per-material tints are baked into their layer textures at
+//! content-write time (`tools/assemble_tools.py`, `tint_png`) — a 26.3 item
+//! model cannot name a runtime tint source, so each material's model names its
+//! own baked copies of GT's grayscale head/overlay masks.
+//!
 //! The behaviour and every number live in [`runtime`], a plain module with no
 //! `mod_api` types. This file is the glue written for the flat SDK package:
 //!
@@ -61,6 +66,9 @@ const KEY_DRY: &str = "dry";
 const KEY_PROGRESS: &str = "progress";
 const KEY_ENERGY: &str = "energy";
 const KEY_FLUIDS: &str = "fluids";
+/// GT's `setActive` flag: the hard hammer's halt, kept in the saved data so
+/// the ticks' status writes cannot undo it. A missing key means active.
+const KEY_ACTIVE: &str = "active";
 
 // Tank indices, in the order the `fluids` list holds them.
 const BOILER_WATER: usize = 0;
@@ -86,6 +94,15 @@ fn write_int(nbt: &mut Compound, key: &str, value: i32) {
 
 fn read_bool(nbt: &Compound, key: &str) -> bool {
     read_int(nbt, key) != 0
+}
+
+/// Whether the machine at the saved data is switched on, as GT's `isActive`:
+/// every machine starts active, and only the hard hammer halts it.
+fn read_active(nbt: &Compound) -> bool {
+    match nbt.get(&KEY_ACTIVE.into()) {
+        Some(Tag::Int(value)) => *value != 0,
+        _ => true,
+    }
 }
 
 /// One tank of the engine's `fluids` list: its fluid and its amount.
@@ -385,6 +402,55 @@ impl Hooks for Mod {
             let _ = player.action_bar(host, Text::literal(line));
             return Flow::Cancel;
         };
+        // GT's hand tools act on the machine instead of inserting into it:
+        // the wrench turns its facing one step (`BlockRotatingBehavior`),
+        // the hard hammer toggles whether it works. The mining hammer digs
+        // and is no machine tool, so its id is excluded.
+        let held_id = item_id(host, held.item());
+        if held_id.ends_with("_wrench") {
+            let facing = level
+                .block_property(host, pos, FACING)
+                .as_deref()
+                .unwrap_or("north")
+                .to_owned();
+            let next = match facing.as_str() {
+                "north" => "east",
+                "east" => "south",
+                "south" => "west",
+                _ => "north",
+            };
+            let _ = level.set_block_property(
+                host,
+                pos,
+                FACING,
+                next,
+                BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+            );
+            let _ = player.action_bar(
+                host,
+                Text::literal(format!("Turned the {name} to face {next}")),
+            );
+            return Flow::Cancel;
+        }
+        if held_id.ends_with("_hammer") && !held_id.ends_with("_mining_hammer") {
+            // GT's `setActive`: the halt lives in the machine's saved data, so
+            // it survives the ticks that would otherwise rewrite the status
+            // property from the machine's internal state.
+            if let Some(mut data) = entity_data(host, level, pos) {
+                let active = read_active(&data);
+                write_int(&mut data, KEY_ACTIVE, i32::from(!active));
+                merge_data(host, level, pos, data);
+                if active {
+                    switch_status(host, level, pos, false);
+                }
+                let state = if active { "idle" } else { "working" };
+                let _ = player.action_bar(
+                    host,
+                    Text::literal(format!("The {name} is now {state}")),
+                );
+            }
+            return Flow::Cancel;
+        }
         match name.as_str() {
             BOILER => {
                 let burn = fuel_burn_time(host, &held);
@@ -660,16 +726,22 @@ fn store_boiler(scope: &mut mod_api::BlockEntityScope<'_>, boiler: &Boiler) {
 
 /// One tick of the boiler: load the fuel slot when idle, heat, make steam.
 fn tick_boiler(scope: &mut mod_api::BlockEntityScope<'_>) {
-    let Some((mut boiler, fuel, pos, level)) = scope.with_view(|view| {
+    let Some((mut boiler, fuel, pos, level, active)) = scope.with_view(|view| {
         (
             boiler_from(view.nbt()),
             view.item_slot(BOILER_FUEL as u32).and_then(|slot| slot.to_owned()),
             view.position(),
             view.level(),
+            read_active(view.nbt()),
         )
     }) else {
         return;
     };
+    // A halted boiler does nothing and shows idle, as GT's `setActive(false)`.
+    if !active {
+        switch_status(scope.host(), level, pos, false);
+        return;
+    }
     // Ignite from the fuel slot when idle, and consume one as GT's
     // `StackUtil.shrinkForContainer` does: a container item (a lava bucket's
     // bucket) takes its place when the stack runs out.
@@ -775,11 +847,21 @@ fn store_turbine(scope: &mut mod_api::BlockEntityScope<'_>, turbine: &Turbine) {
 
 /// One tick of the turbine: burn steam into energy, 32 EU a tick.
 fn tick_turbine(scope: &mut mod_api::BlockEntityScope<'_>) {
-    let Some((mut turbine, pos, level)) = scope.with_view(|view| {
-        (turbine_from(view.nbt()), view.position(), view.level())
+    let Some((mut turbine, pos, level, active)) = scope.with_view(|view| {
+        (
+            turbine_from(view.nbt()),
+            view.position(),
+            view.level(),
+            read_active(view.nbt()),
+        )
     }) else {
         return;
     };
+    // A halted turbine does nothing and shows idle, as GT's `setActive(false)`.
+    if !active {
+        switch_status(scope.host(), level, pos, false);
+        return;
+    }
     let _ = turbine.tick();
     store_turbine(scope, &turbine);
     switch_status(scope.host(), level, pos, turbine.running());
@@ -828,7 +910,7 @@ fn macerator_result(
 /// One tick of the macerator: spend 2 EU a tick for 400 ticks, then two crushed
 /// ore out of one ore in.
 fn tick_macerator(scope: &mut mod_api::BlockEntityScope<'_>) {
-    let Some((input, output, mut macerator, pos, level)) = scope.with_view(|view| {
+    let Some((input, output, mut macerator, pos, level, active)) = scope.with_view(|view| {
         (
             view.item_slot(MACERATOR_INPUT as u32)
                 .and_then(|slot| slot.to_owned()),
@@ -837,10 +919,16 @@ fn tick_macerator(scope: &mut mod_api::BlockEntityScope<'_>) {
             macerator_from(view.nbt()),
             view.position(),
             view.level(),
+            read_active(view.nbt()),
         )
     }) else {
         return;
     };
+    // A halted macerator does nothing and shows idle, as GT's `setActive(false)`.
+    if !active {
+        switch_status(scope.host(), level, pos, false);
+        return;
+    }
     let result = {
         let host = scope.host();
         macerator_result(host, input.as_ref(), output.as_ref())

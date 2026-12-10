@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "gtceu:bronze_plate",
+    "I": "gtceu:bronze_ingot",
+    "S": "minecraft:stick",
+    "f": "#gtceu:crafting_tools/file",
+    "h": "#gtceu:crafting_tools/hammer"
+  },
+  "pattern": [
+    "PPI",
+    "fSh",
+    " S "
+  ],
+  "result": {
+    "id": "gtceu:bronze_scythe"
+  }
+}

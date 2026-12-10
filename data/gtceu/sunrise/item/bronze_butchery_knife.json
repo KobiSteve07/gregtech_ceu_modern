@@ -1,0 +1,7 @@
+{
+  "template": "minecraft:iron_sword",
+  "components": {
+    "minecraft:max_damage": 191,
+    "minecraft:damage": 0
+  }
+}

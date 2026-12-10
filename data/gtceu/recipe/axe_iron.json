@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "gtceu:iron_plate",
+    "I": "gtceu:iron_ingot",
+    "S": "minecraft:stick",
+    "f": "#gtceu:crafting_tools/file",
+    "h": "#gtceu:crafting_tools/hammer"
+  },
+  "pattern": [
+    "PIh",
+    "PS ",
+    "fS "
+  ],
+  "result": {
+    "id": "gtceu:iron_axe"
+  }
+}

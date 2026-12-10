@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "gtceu:item/tools/knife_base",
+    "layer1": "gtceu:item/tools/knife_iron",
+    "layer2": "gtceu:item/tools/knife_overlay_iron"
+  }
+}

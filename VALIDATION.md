@@ -155,3 +155,34 @@ live under `ports/_shared/build-slots/slot-N/`. The delivered `content/gtceu.hmo
 `gtceu.hnmod` are in the port, not in `target/`. The upstream clone was deleted after
 `FINDINGS.md` was written; the jar stays in `ports/_shared/licence-cache/` as licence
 evidence.
+
+## 8. The tool increment on Sunrise (2026-12-09)
+
+The hand-tool progression (32 tools + 7 ingredients, `tools/assemble_tools.py`) on the
+Sunrise port, build `814d486` (SDK `dev-2026-12-02-814d486`), world "Gtceu Test"
+(creative), driven headless through `sunrise-ctl`:
+
+- **Load**: the mod loads with **zero refusals** — 39 new item declarations, 32
+  recipes, 3 `crafting_tools` tags.
+- **Crafting chain**: file (`" P "/" P "/" S "`) → hammer (`"II "/"IIS"/"II "`) →
+  pickaxe (`"PII"/"fSh"/" S "`) at the crafting table. Tag ingredients
+  (`#gtceu:crafting_tools/file`, `/hammer`) matched and were **consumed with vanilla
+  crafting semantics**: ingot 10→8, and the plate/stick/file/hammer counts all exact.
+- **Durability**: all 16 bronze tool types read the designed values in game
+  (191; 575 for the 3× types).
+- **Wrench**: right-click rotates the boiler's `facing` (north→east), persisted
+  across a restart.
+- **Hammer `setActive`**: halting a burning boiler set `recipe_logic_status=idle` and
+  froze the burn counter (10601 constant across 4 s); resuming restored ticking
+  (10556 after 2 s); halting a **running** turbine flipped `working`→`idle`
+  (`changed:true`). The `active` NBT flag **survived quit → rejoin** (re-verified
+  across a clean quit, rebuild and rejoin on 2026-12-09: turbine still `active: 0`,
+  `idle`).
+- **Textures**: no missing-texture (magenta) pixel in any screenshot. Per-material
+  tints are baked into the layer PNGs; A/B in the hotbar (same frame, adjacent
+  slots): bronze hammer icon R−B ≈ +33 (warm), iron hammer ≈ +4 (neutral), with the
+  bronze ingot (+30) and crushed iron ore (+5) as references. The first in-game pass
+  showed all tools reading as iron — the shared grayscale masks carried verbatim had
+  no tint; fixed by baking per-material copies (`tint_png`) and re-verified.
+- **Gates**: `cargo sunrise-mod check` passes; the package installs as
+  `native-814d486-7e4b6dcf3048`.

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "P": "gtceu:iron_plate",
+    "h": "#gtceu:crafting_tools/hammer"
+  },
+  "pattern": [
+    "PhP",
+    " P ",
+    " P "
+  ],
+  "result": {
+    "id": "gtceu:iron_wrench"
+  }
+}
