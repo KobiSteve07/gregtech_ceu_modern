@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "gtceu:copper_dust",
+    "gtceu:copper_dust",
+    "gtceu:copper_dust",
+    "gtceu:tin_dust"
+  ],
+  "result": {
+    "id": "gtceu:bronze_dust",
+    "count": 3
+  }
+}

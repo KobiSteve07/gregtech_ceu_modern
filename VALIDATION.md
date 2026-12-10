@@ -212,8 +212,37 @@ driven through `sunrise-ctl`:
   nothing enters the inventory, no drop entity) — `/item replace entity ... with <id>` is
   the reliable surgical tool. The `sunrise-ctl` `place`/`open` subcommands and the furnace
   UI do not work headless; `/setblock` + the `/gtceu` commands stand in.
-- **Open fidelity item**: whether GTM's grind consumes the mortar is unconfirmed — the
-  `v7.0.2-1.21.1` tree registers its recipes in Java (zero recipe JSONs), so it needs the
-  jar. Vanilla shaped-craft semantics consume it.
+- **Fidelity item, now closed**: whether GTM's grind consumes the mortar — resolved
+  against a sparse clone of `v7.0.2-1.21.1`: `VanillaRecipeHelper` defines tool symbols
+  (`'m'` = mortar) as ordinary ingredients, so vanilla shaped-craft semantics consume it,
+  as observed in game. See section 10.
 - **Gates**: `cargo sunrise-mod check`/`build` pass; the package installs and the world
   joins with `--offscreen` (the locked-session frame-loop fix — see the handoff notes).
+
+## 10. The crafting-table bronze path on Sunrise (2026-12-10)
+
+Follow-up to section 9, after checking the GTM wiki's Steam/Bronze page against the
+7.0.2 source (sparse clone of tag `v7.0.2-1.21.1` at `/tmp/opencode/gtm-src`):
+
+- **New recipe** `craft_dust_bronze.json`: shapeless `minecraft:crafting_shapeless`,
+  3 copper dust + 1 tin dust → 3 bronze dust — GTM's `dust_bronze` (`MixerRecipes.java`).
+  This is the wiki's "crush the ingots with a mortar, mix in a crafting table 3 to 1":
+  the machine-free survival bootstrap. **Verified in game**: in the survival inventory's
+  2×2 grid the four inputs produced `gtceu:bronze_dust ×3` in the result slot (slot 200);
+  taking the result consumed the grid.
+- **EUt fix**: the mixer's bronze recipe runs at `VA[ULV]`, which GTM 7.0.2's
+  `GTValues.VA = {7, 30, 120, ...}` puts at **7**, not the 8 the port carried;
+  `MIXER_EUT` corrected and the tests updated (`cargo test` → 35 passed).
+- **Source facts recorded**: GTM 7.0.2 alloys bronze in three places — the shapeless
+  crafting recipe (3 dust), the mixer (4 dust, 400 t, 7 EU/t) and the alloy smelter
+  (4, 200 t, 16 EU/t, ingot/dust variants). The wiki's "steam alloy smelter" is
+  1.20.1-era: 7.0.2's steam tier is solid/liquid/solar boilers, steam macerator, steam
+  miner and steam turbine only.
+- **Operational lessons**: the launcher did **not** rebuild the smod on `play` this run —
+  the installed `gtceu.smod` was stale (41 recipes). Rebuild with `cargo sunrise-mod
+  build` (`target/sunrise-mod/gtceu.smod`) and copy over
+  `~/.local/share/sunrise/game/sunrise-native-mods/gtceu.smod`, then relaunch. An idle
+  player can die to mobs mid-verification and the death screen swallows GUI clicks
+  (`gamerule keepInventory true`, respawn via the on-screen button, tight scripted click
+  pass). And in creative mode `open-inventory` opens the tabbed creative screen, whose
+  slot 200 is not the crafting result — run GUI craft tests in survival.

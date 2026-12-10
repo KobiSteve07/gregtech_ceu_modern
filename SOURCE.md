@@ -129,21 +129,34 @@ masks are baked from the same jar material sets the tools use — and writes:
     2×2 grid — one ingot over one mortar (the `#gtceu:crafting_tools/mortar` tag) gives one
     dust. Verified in game: the tag ingredient matches the bronze mortar.
   - **Mix** (`lv_mixer.json` recipe + the `lv_mixer` machine): the mixer takes **3 copper
-    dust + 1 tin dust and gives 4 bronze dust** over **400 ticks at 8 EU/t**. Verified
-    in game end-to-end off turbine-transferred EU.
+    dust + 1 tin dust and gives 4 bronze dust** over **400 ticks at 7 EU/t** (`VA[ULV]` in
+    GTM 7.0.2's `GTValues.VA = {7, 30, 120, ...}`). Verified in game end-to-end off
+    turbine-transferred EU.
+  - **Hand-mix** (`craft_dust_bronze.json`): GTM also registers a shapeless
+    `minecraft:crafting_shapeless` recipe (`MixerRecipes.java`, `dust_bronze`) — 3 copper
+    dust + 1 tin dust → **3** bronze dust with no machine at all. This is the survival
+    bootstrap the wiki's Steam/Bronze page describes ("crush the ingots with a GT mortar
+    ... mix them in a crafting table in 3 to 1 proportion"). Verified in game: the 2×2
+    grid yielded 3 bronze dust in the result slot.
+  - **Alloy smelter** (not carried): GTM's `MachineRecipeLoader.alloySmelterList` also
+    alloys 3 Cu + 1 Sn → 4 bronze at 200 ticks, 16 EU/t, in ingot/dust input variants.
+    The alloy smelter machine is not in this slice. Note the wiki's "steam alloy smelter"
+    describes 1.20.1-era GTM: 7.0.2's steam tier is boilers, steam macerator, steam miner
+    and the steam turbine only.
   - **Smelt** (`smelt_bronze_dust_to_ingot.json`): a vanilla `minecraft:smelting` recipe,
     bronze dust → bronze ingot, 200 ticks, 0 XP.
 - **The new items** are `copper_ingot`, `tin_ingot`, `copper_dust`, `tin_dust`,
   `bronze_dust`, `bronze_mortar`, `iron_mortar` and the `lv_mixer` machine (block,
   blockstate, idle/active models, item, recipe, loot table), plus the nine lang names.
 - **Provenance caveat:** GTM registers its recipes in Java (`RecipeMaps`/material code),
-  not as data — the `v7.0.2-1.21.1` tree carries **zero** recipe JSONs, so the exact
-  grind/alloy numbers cannot be re-extracted from the repo the way the carried textures
-  can. They are taken from the 7.0.2 material flow and confirmed working in game. Two
-  things stay open against the jar: whether GTM's grind consumes the mortar (vanilla
-  shaped-craft semantics do; GT's tool-durability model may not), and the mortar's exact
-  recipe. The `crafting_tools` tags are this port's data-file emulation of GT's
-  runtime tool-class tags (see the recipe section above), as they always were.
+  not as data — the `v7.0.2-1.21.1` tree carries **zero** recipe JSONs. The exact numbers
+  were therefore re-extracted from a sparse clone of the tag (`MixerRecipes`,
+  `MaterialRecipeHandler`, `MachineRecipeLoader`, `VanillaRecipeHelper`) and confirmed
+  working in game. The mortar-consumption question is closed: `VanillaRecipeHelper`
+  defines tool symbols (`'m'` = mortar) as ordinary recipe ingredients, so vanilla
+  shaped-craft semantics consume the mortar, as observed in game. The `crafting_tools`
+  tags are this port's data-file emulation of GT's runtime tool-class tags (see the
+  recipe section above), as they always were.
 
 ## Written by `tools/assemble_content.py`
 

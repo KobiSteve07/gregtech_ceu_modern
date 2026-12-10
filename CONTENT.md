@@ -31,7 +31,7 @@ own `c:ores/iron` holds).
 | `data/gtceu/sunrise/block/` | 5 |
 | `data/gtceu/sunrise/item/` | 55 (1 ore + 8 crafting components + 32 tools + 7 tool ingredients + 7 alloy items) |
 | `data/gtceu/loot_table/blocks/` | 5 (26.3 `"condition"` shape) |
-| `data/gtceu/recipe/` | 41 (the 4 machine recipes below + 32 tool recipes + 5 alloy recipes) |
+| `data/gtceu/recipe/` | 42 (the 4 machine recipes below + 32 tool recipes + 6 alloy recipes) |
 | `data/gtceu/tags/item/crafting_tools/` | 4 (`file`, `hammer`, `screwdriver`, `mortar`) |
 | `data/minecraft/tags/block/mineable/` | 1 |
 | `data/c/tags/block/` | 2 |
@@ -128,14 +128,22 @@ under a `gtceu:crafting_tools/mortar` tag. The chain, verified end-to-end in gam
   one ingot over one mortar (the tag) gives one dust. The tag ingredient matched the
   bronze mortar in game.
 - **Mix** (`lv_mixer`): 3 copper dust + 1 tin dust → 4 bronze dust over 400 ticks at
-  8 EU/t, driven by turbine-transferred EU. The recipe matched and completed in game.
+  7 EU/t (`VA[ULV]`), driven by turbine-transferred EU. The recipe matched and completed
+  in game.
+- **Hand-mix** (`craft_dust_bronze`): a shapeless `minecraft:crafting_shapeless` recipe —
+  3 copper dust + 1 tin dust → 3 bronze dust, no machine; the survival bootstrap.
+  Verified in game: the 2×2 grid yielded 3 bronze dust in the result slot.
 - **Smelt** (`smelt_bronze_dust_to_ingot`): a vanilla `minecraft:smelting` recipe,
   dust → ingot, 200 ticks, 0 XP.
 
-Fidelity caveat: GTM registers its recipes in Java (the `v7.0.2-1.21.1` tree carries zero
-recipe JSONs), so the exact grind/alloy numbers are taken from the 7.0.2 material flow
-and confirmed working in game rather than re-extracted from data. Whether GTM's grind
-consumes the mortar (vanilla shaped-craft semantics do) stays open against the jar.
+Fidelity notes: GTM registers its recipes in Java (the `v7.0.2-1.21.1` tree carries zero
+recipe JSONs), so the exact grind/alloy numbers were re-extracted from a sparse clone of
+the tag (`MixerRecipes`, `MaterialRecipeHandler`, `MachineRecipeLoader`,
+`VanillaRecipeHelper`) and confirmed in game. The grind's mortar consumption is closed:
+`VanillaRecipeHelper` defines tool symbols as ordinary ingredients, so vanilla
+shaped-craft semantics consume the mortar, as observed. GTM's alloy smelter also alloys
+bronze (200 ticks, 16 EU/t) but that machine is not carried; and 7.0.2 has no *steam*
+alloy smelter (the wiki's Steam/Bronze page predates it).
 
 ## What is not there
 

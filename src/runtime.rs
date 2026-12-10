@@ -83,10 +83,11 @@ pub const MACERATOR_CRUSHED: u32 = 2;
 
 /// The LV mixer's energy buffer: the same `V[tier] * 64` as the macerator's.
 pub const MIXER_CAPACITY: i32 = 2_048;
-/// `MixerRecipes`' bronze recipe: EU a tick — `VA[ULV]`, the recipe's voltage.
-/// (There is no ULV mixer: `registerSimpleMachines` runs on `ELECTRIC_TIERS`,
-/// which starts at LV, so the recipe's 8 EU run on an LV machine.)
-pub const MIXER_EUT: i32 = 8;
+/// `MixerRecipes`' bronze recipe: EU a tick — `VA[ULV]`, which GTM 7.0.2's voltage
+/// table (`GTValues.VA = {7, 30, 120, ...}`) puts at 7. (There is no ULV mixer:
+/// `registerSimpleMachines` runs on `ELECTRIC_TIERS`, which starts at LV, so the
+/// recipe's 7 EU run on an LV machine.)
+pub const MIXER_EUT: i32 = 7;
 /// ... its duration, in ticks.
 pub const MIXER_DURATION: u32 = 400;
 /// ... its inputs: three copper dust ...
@@ -1089,19 +1090,19 @@ mod tests {
     }
 
     #[test]
-    fn the_mixer_spends_eight_eu_a_tick() {
+    fn the_mixer_spends_seven_eu_a_tick() {
         let mut mixer = Mixer {
             energy: 100,
             ..Mixer::new()
         };
         assert_eq!(mixer.tick(true), MaceratorStep::Working);
-        assert_eq!(mixer.energy, 92);
+        assert_eq!(mixer.energy, 93);
         assert_eq!(mixer.progress, 1);
     }
 
     #[test]
     fn the_mixer_finishes_a_bronze_operation_when_fed() {
-        // 8 EU a tick for 400 ticks is 3,200 EU — more than the buffer holds,
+        // 7 EU a tick for 400 ticks is 2,800 EU — more than the buffer holds,
         // so the operation only finishes while the turbine keeps feeding it,
         // as the push queue does in game.
         let mut mixer = Mixer::new();
@@ -1127,7 +1128,7 @@ mod tests {
             assert_eq!(mixer.tick(true), MaceratorStep::Idle);
         }
         assert_eq!(mixer.progress, 0);
-        assert_eq!(mixer.energy, 7);
+        assert_eq!(mixer.energy, MIXER_EUT - 1);
     }
 
     #[test]
@@ -1150,7 +1151,7 @@ mod tests {
         assert_eq!(mixer_output(3, 0), None);
         assert_eq!(mixer_output(0, 0), None);
         assert_eq!(MIXER_BRONZE_DUST, 4);
-        assert_eq!(MIXER_EUT, 8);
+        assert_eq!(MIXER_EUT, 7);
         assert_eq!(MIXER_DURATION, 400);
     }
 
