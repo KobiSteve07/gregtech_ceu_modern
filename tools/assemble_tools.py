@@ -4,23 +4,27 @@
 Everything here is transcribed from the jar (or the 7.0.2 source it was built
 from), never invented:
 
-- the 16 per-material hand-tool types of `GTToolType` (the `Builder.of` default
-  list minus the commented-out mallet/mortar/plunger, and minus the crowbar,
-  whose only recipe is the dyeable one this slice cannot feed yet), each in
-  bronze and iron — GT's two bottom tool materials (192 / 256 durability);
+- the 17 per-material hand-tool types: the 16 of `GTToolType`'s `Builder.of`
+  default list minus the commented-out mallet/plunger and the crowbar (whose
+  only recipe is the dyeable one this slice cannot feed yet), plus the mortar,
+  which `CustomToolRecipes.registerMortarRecipes` adds for bronze and iron
+  (their `addTypes(GTToolType.MORTAR)`), each in bronze and iron — GT's two
+  bottom tool materials (192 / 256 durability);
 - the tool item models: the jar's own `models/item/tools/<type>.json`
   (`item/handheld` over the tool's handle/head/overlay layers), inlined per
   item because a 26.3 content mod has no cross-namespace model parent of its
   own to delegate to. GT tints its tool layers at render time
-  (`IGTTool.tintColor`: layer 0 untinted — the handle is pre-coloured wood in
-  the jar; layer 1 the material's main colour; layer 2 the secondary colour,
-  falling back to the main). A 26.3 item model cannot name a runtime tint
-  source, so the tintable layers are baked per material (`tint_png`, the same
-  colour multiplication `bake_mask` uses) and each material's model names its
-  own baked copies;
+  (`IGTTool.tintColor`: layer 0 untinted — the handle is pre-coloured in the
+  jar; layer 1 the material's main colour; layer 2 the material's secondary
+  colour, falling back to the main — bronze 0xffc370/0x806752, iron
+  0xeeeeee/0x979797). A 26.3 item model cannot name a runtime tint source, so
+  the tintable layers are baked per material (`tint_png`, the same colour
+  multiplication `bake_mask` uses) and each material's model names its own
+  baked copies;
 - the crafting recipes of `ToolRecipeHandler.processTool`, character for
-  character. The lowercase tool symbols (`f`, `h`, `d`) are GT's tool-class
-  tags (`gtceu:crafting_tools/<name>`, `VanillaRecipeHelper` defines them from
+  character (the mortar's from `CustomToolRecipes.registerMortarRecipes`).
+  The lowercase tool symbols (`f`, `h`, `d`) are GT's tool-class tags
+  (`gtceu:crafting_tools/<name>`, `VanillaRecipeHelper` defines them from
   `ToolHelper.getToolFromSymbol`); this port defines those tags over its own
   tools, so the progression is real: file and hammer come first, then
   everything else is crafted with a file and a hammer in the grid (wire
@@ -30,11 +34,15 @@ from), never invented:
   - 1`, with the definition's `baseDurability = 0`, so
   `material durability * definition multiplier - 1`; the mining hammer, spade
   and scythe carry the 3x definition multiplier;
-- the seven ingredient items the recipes need and the slice did not carry yet
-  (bronze ingot/rod/screw, iron ingot/plate/rod/screw), baked from the jar's
-  metallic mask triples with GT's own material colours (bronze 0xffc370,
-  iron 0xeeeeee) the same way `bronze_plate.png` was: alpha-over
-  base/secondary/overlay, then multiplied by the colour.
+- the ingredient items the recipes need (bronze ingot/rod/screw, iron
+  ingot/plate/rod/screw), baked per layer from the jar's material masks with
+  GT's own material colours (bronze 0xffc370/0x806752, iron
+  0xeeeeee/0x979797): the bake follows the jar's item model for the form —
+  which resolves through the icon set's parent chain — and tints each layer
+  the way `TagPrefixItem.tintColor` does at render time (layer 0 the main
+  colour, layer 1 the secondary, layer 2 the main), compositing bottom up.
+  The first bronze plate bake multiplied the whole composite with the main
+  colour; it is re-baked here with the corrected rule.
 
 Run it from the port: `python3 tools/assemble_tools.py [--jar PATH]`.
 """
@@ -55,12 +63,28 @@ DEFAULT_JARS = [
 ]
 
 # GT's material colours and tool stats: FirstDegreeMaterials bronze
-# (0xffc370, 192 durability), ElementMaterials iron (0xeeeeee, 256). Both use
-# the metallic icon set; both are harvest level 2 and carry the same 16 tool
-# types (ToolProperty.Builder.of's default list).
+# (0xffc370 / secondary 0x806752, 192 durability), ElementMaterials iron
+# (0xeeeeee / secondary 0x979797, 256). Both use the metallic icon set; both
+# are harvest level 2 and carry the same 16 default tool types
+# (ToolProperty.Builder.of's list) plus the mortar, which
+# CustomToolRecipes.registerMortarRecipes adds for these two (and five later
+# materials) via `addTypes(GTToolType.MORTAR)`.
 MATERIALS = {
-    "bronze": {"color": 0xffC370, "durability": 192, "iconset": "metallic"},
-    "iron": {"color": 0xEEEEEE, "durability": 256, "iconset": "metallic"},
+    "bronze": {"color": 0xffC370, "secondary": 0x806752, "durability": 192,
+               "iconset": "metallic"},
+    "iron": {"color": 0xEEEEEE, "secondary": 0x979797, "durability": 256,
+             "iconset": "metallic"},
+}
+
+# MaterialIconSet's parent chain (MaterialIconSet.java): an icon set without a
+# mask for a form falls back to its parent's, e.g. copper's BRIGHT set has no
+# dust model, so it resolves through shiny to the metallic-family masks.
+ICONSET_PARENTS = {
+    "bright": "shiny",
+    "shiny": "metallic",
+    "magnetic": "metallic",
+    "metallic": None,
+    "dull": None,
 }
 
 # The ingredient forms the recipes need, beyond the plate the slice carried:
@@ -153,6 +177,16 @@ TOOLS = {
         "pattern": ["PfP", "hPd", "STS"],
         "keys": {"P": "plate", "T": "screw", "S": "rod", "f": "tag:file", "h": "tag:hammer", "d": "tag:screwdriver"},
     },
+    # the mortar is not in ToolRecipeHandler.processTool: CustomToolRecipes.
+    # registerMortarRecipes adds it for bronze, iron and five later materials
+    # (their `addTypes(GTToolType.MORTAR)`), pattern and keys verbatim —
+    # `S` is stone here, not a stick, and the definition carries no durability
+    # multiplier, so the mortar reads 191/255 like the 1x types.
+    "mortar": {
+        "template": "minecraft:iron_nugget", "stack": 1, "mult": 1,
+        "pattern": [" I ", "SIS", "SSS"],
+        "keys": {"I": "ingot", "S": "stone"},
+    },
 }
 
 # GT's display names: registrate title-cases the item id ("Bronze Pickaxe").
@@ -168,41 +202,51 @@ def find_jar(cli: str | None) -> Path:
     raise SystemExit(f"missing the jar; looked in: {', '.join(str(c) for c in candidates)}")
 
 
-def bake_mask(jar: zipfile.ZipFile, iconset: str, form: str, color: int) -> Image.Image:
-    """GT's material icon: alpha-over base, secondary, overlay, tinted with the
-    material colour — the rule `bronze_plate.png` was baked with (verified
-    pixel-for-pixel against it)."""
-    base_path = f"assets/{NS}/textures/item/material_sets/{iconset}/{form}.png"
-    layers = [jar.read(base_path)]
-    for suffix in ("_secondary", "_overlay"):
-        path = f"assets/{NS}/textures/item/material_sets/{iconset}/{form}{suffix}.png"
-        try:
-            layers.append(jar.read(path))
-        except KeyError:
-            pass
-    out = Image.open(io.BytesIO(layers[0])).convert("RGBA")
-    for layer in layers[1:]:
-        layer_img = Image.open(io.BytesIO(layer)).convert("RGBA")
-        out = Image.alpha_composite(out, layer_img)
-    # multiply the tint into every pixel, alpha untouched
-    px = out.load()
-    r, g, b = (color >> 16) & 255, (color >> 8) & 255, color & 255
-    for y in range(out.height):
-        for x in range(out.width):
-            pr, pg, pb, pa = px[x, y]
-            px[x, y] = (pr * r // 255, pg * g // 255, pb * b // 255, pa)
+def bake_mask(jar: zipfile.ZipFile, iconset: str, form: str, color: int,
+              secondary: int | None = None) -> Image.Image:
+    """GT's material icon for one form, baked per layer.
+
+    GT tints a material item's layers at render time
+    (`TagPrefixItem.tintColor` -> `Material.getLayerARGB`): layer 0 takes the
+    main colour, layer 1 the secondary colour falling back to the main, layer
+    2 the third colour falling back to the main (none of these materials
+    carries one, so the overlay takes the main). The layer set itself comes
+    from the jar's item model for the form — which resolves through the
+    icon set's parent chain when the set has no model of its own (copper's
+    BRIGHT dust resolves through shiny) — so the bake follows the model
+    instead of assuming a fixed base/secondary/overlay triple, and tints each
+    layer before compositing them alpha-over, bottom up.
+    """
+    names = jar.namelist()
+    # resolve the icon set the way MaterialIconType.getItemModelPath does
+    resolved = iconset
+    while True:
+        model_rel = f"assets/{NS}/models/item/material_sets/{resolved}/{form}.json"
+        if model_rel in names:
+            break
+        parent = ICONSET_PARENTS.get(resolved)
+        if parent is None:
+            raise SystemExit(f"the jar has no {model_rel} and {resolved} has no parent")
+        resolved = parent
+    with jar.open(model_rel) as fh:
+        model = json.load(fh)
+    out = None
+    for layer in sorted(k for k in model.get("textures", {}) if k.startswith("layer")):
+        index = int(layer[len("layer"):])
+        ns_name, _, path = model["textures"][layer].partition(":")
+        tex_rel = f"assets/{ns_name}/textures/{path}.png"
+        if tex_rel not in names:
+            raise SystemExit(f"the jar has no {tex_rel}")
+        tint = color if index != 1 else (secondary or color)
+        img = _tinted(jar.read(tex_rel), tint)
+        out = img if out is None else Image.alpha_composite(out, img)
+    if out is None:
+        raise SystemExit(f"the model {model_rel} names no layers")
     return out
 
 
-def tint_png(data: bytes, color: int) -> bytes:
-    """GT's runtime tool tint (`IGTTool.tintColor`), baked: multiply the
-    material colour into a mask's RGB, alpha untouched — the same multiplication
-    bake_mask ends with. GT tints its tool layers at render time (layer 0, the
-    handle, is pre-coloured in the jar and stays verbatim; layer 1, the head,
-    takes the material's main colour; layer 2, the overlay, would take the
-    material's secondary colour if it had one — bronze and iron do not, so both
-    take the main colour). A 26.3 item model cannot name a runtime tint source,
-    so each material gets its own baked copies of the tintable layers."""
+def _tinted(data: bytes, color: int) -> Image.Image:
+    """Multiply `color` into a mask's RGB, alpha untouched."""
     img = Image.open(io.BytesIO(data)).convert("RGBA")
     px = img.load()
     r, g, b = (color >> 16) & 255, (color >> 8) & 255, color & 255
@@ -210,8 +254,20 @@ def tint_png(data: bytes, color: int) -> bytes:
         for x in range(img.width):
             pr, pg, pb, pa = px[x, y]
             px[x, y] = (pr * r // 255, pg * g // 255, pb * b // 255, pa)
+    return img
+
+
+def tint_png(data: bytes, color: int) -> bytes:
+    """GT's runtime tool tint (`IGTTool.tintColor`), baked: multiply the
+    layer's colour into a mask's RGB, alpha untouched — the same multiplication
+    `_tinted` uses. GT tints its tool layers at render time (layer 0, the
+    handle, is pre-coloured in the jar and stays verbatim; layer 1, the head,
+    takes the material's main colour; layer 2, the overlay, takes the
+    material's secondary colour, falling back to the main). A 26.3 item model
+    cannot name a runtime tint source, so each material gets its own baked
+    copies of the tintable layers."""
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    _tinted(data, color).save(buf, format="PNG")
     return buf.getvalue()
 
 
@@ -247,7 +303,9 @@ def main() -> None:
             with jar.open(relative) as fh:
                 return json.load(fh)
 
-        # ---- the ingredient items (bronze plate already exists) ----
+        # ---- the ingredient items (bronze plate re-baked with the corrected
+        # per-layer rule; the first bake multiplied the whole composite with
+        # the main colour, GT tints each layer separately) ----
         for material, info in MATERIALS.items():
             forms = list(INGREDIENT_FORMS)
             if material == "iron":
@@ -255,9 +313,8 @@ def main() -> None:
             for form in forms:
                 item_id = f"{material}_{form}"
                 tex = f"assets/{NS}/textures/item/{item_id}.png"
-                if (ROOT / tex).is_file() and material == "bronze" and form == "plate":
-                    continue  # shipped, verified; do not touch
-                img = bake_mask(jar, info["iconset"], form, info["color"])
+                img = bake_mask(jar, info["iconset"], form, info["color"],
+                                info.get("secondary"))
                 buf = io.BytesIO()
                 img.save(buf, format="PNG")
                 put(tex, buf.getvalue())
@@ -299,9 +356,11 @@ def main() -> None:
                 item_id = f"{material}_{tool_type}"
                 durability = info["durability"] * spec["mult"] - 1
                 # the jar's tool model, inlined per material: item/handheld over
-                # GT's layers, with the tintable layers (1+: head and overlay)
-                # baked with this material's colour; layer 0 (the pre-coloured
-                # handle, or the void on a nugget-template tool) stays verbatim
+                # GT's layers, tinted by `IGTTool.tintColor`'s rule — layer 0
+                # (the pre-coloured handle, or the void on a nugget-template
+                # tool) stays verbatim, layer 1 (the head) takes the material's
+                # main colour, layer 2 (the overlay) the secondary colour,
+                # falling back to the main when the material has none
                 tinted_textures = {}
                 for layer, tex_ref in tool_model.get("textures", {}).items():
                     if not layer.startswith("layer"):
@@ -315,15 +374,17 @@ def main() -> None:
                     if layer_index == 0:
                         tinted_textures[layer] = tex_ref
                         continue
+                    tint = (info["color"] if layer_index == 1
+                            else info.get("secondary", info["color"]))
                     ns_name, _, path = tex_ref.partition(":")
                     base = path.rsplit("/", 1)[-1]
                     out_name = f"{base}_{material}"
-                    cache_key = (tex_ref, material)
+                    cache_key = (tex_ref, tint)
                     if cache_key not in baked:
                         src_rel = f"assets/{ns_name}/textures/{path}.png"
                         if src_rel not in names:
                             raise SystemExit(f"the jar has no {src_rel}")
-                        baked[cache_key] = tint_png(jar.read(src_rel), info["color"])
+                        baked[cache_key] = tint_png(jar.read(src_rel), tint)
                     put(f"assets/{NS}/textures/item/tools/{out_name}.png",
                         baked[cache_key])
                     tinted_textures[layer] = f"{NS}:item/tools/{out_name}"
@@ -346,11 +407,14 @@ def main() -> None:
                     json.dumps(decl, indent=2) + "\n")
                 lang[f"item.{NS}.{item_id}"] = display_name(item_id)
 
-                # the recipe, ToolRecipeHandler verbatim
+                # the recipe, ToolRecipeHandler verbatim (the mortar's from
+                # CustomToolRecipes.registerMortarRecipes)
                 key = {}
                 for char, meaning in spec["keys"].items():
                     if meaning == "stick":
                         key[char] = "minecraft:stick"
+                    elif meaning == "stone":
+                        key[char] = "minecraft:stone"
                     elif meaning.startswith("tag:"):
                         # 26.3 names tag ingredients as bare `#`-prefixed
                         # strings, as the vanilla recipes do
@@ -368,7 +432,9 @@ def main() -> None:
                 }, indent=2) + "\n")
 
         # ---- the tool-class tags the recipes' symbol slots read ----
-        for tag_name in ("file", "hammer", "screwdriver"):
+        # (mortar: the grinding recipes' `m` symbol, VanillaRecipeHelper's
+        # craftingToolMortar; its own recipes come from CustomToolRecipes)
+        for tag_name in ("file", "hammer", "screwdriver", "mortar"):
             members = [f"{NS}:{material}_{tag_name}" for material in MATERIALS]
             put(f"data/{NS}/tags/item/crafting_tools/{tag_name}.json", json.dumps({
                 "replace": False,
