@@ -12,6 +12,38 @@ chain with the mod's own numbers; the rest of the mod is the gap list below.
 `1d63e0a5a37a7a708eb0b32b49bf0dfeb28ed8a9` + mixins `5a64af938ec86b00d53d16a408aabc0038fb3e57`
 (`.hnmod`); the migration is recorded below and supersedes it.
 
+## Running it on Sunrise (operational, 2026-12)
+
+The active port target is **Sunrise** (SDK build `814d486`, launcher slot
+`dev-2026-12-02-814d486`), not the Horizon setup the rest of this file records (that
+stays as a fallback). Operational notes for the Sunrise side, learned the hard way:
+
+- **Always launch through the launcher.** `sunrise-launcher play --world "Gtceu Test"
+  --creative --trust-native-code` rebuilds the unreviewed smod and extracts its `.so`
+  into a fresh version dir. Running the client binary directly loads the **stale**
+  `libgtceu.so` from the old version dir and silently ignores the installed smod (new
+  items resolve as "Unknown item"). The launcher asks about the unreviewed native mod
+  each run; `--trust-native-code` covers it and works detached.
+- **Use `--offscreen` (or `--headless`) whenever the login session may be locked.** A
+  locked session hides the window, winit stops delivering frame callbacks, the frame
+  loop stalls after frame 1, and the client never pumps network events — the join hangs
+  at "Joining world..." while the server's 30 s `READ_TIMEOUT` kills the memory
+  connection. `--offscreen` makes the window's `idle()` synthesize `RedrawRequested`, so
+  the loop keeps running and the join completes. This was the whole "freeze":
+  environmental, not mod code, world save or engine binary.
+- **`sunrise-ctl` quirks.** `/give` and `/gtceu take` report success and resolve the
+  display name but **silently drop the stack** for some mod-content items (no item event,
+  nothing enters the inventory, no drop entity) — use `/item replace entity @s <slot>
+  with <id> <n>` as the surgical tool instead. The `place` and `open` subcommands and the
+  furnace GUI do not work headless (`place` reports a block that never lands; `open`
+  answers "invalid digit found in string"); place blocks with `/setblock <pos> <id>` and
+  drive machines with the `/gtceu status|take|fill` commands. `screenshot` needs a
+  filename argument.
+- **Verified on Sunrise:** the hand-tool progression (32 tools + the mortar) and the
+  bronze alloying chain — grind (ingot + mortar tag → dust), mix (3 copper dust + 1 tin
+  dust → 4 bronze dust over 400 ticks at 8 EU/t, off turbine-transferred EU), and smelt
+  (dust → ingot). See [`VALIDATION.md`](VALIDATION.md) sections 8-9.
+
 ## Licence
 
 - **LGPL-3.0** (the jar's `META-INF/neoforge.mods.toml` says
