@@ -97,10 +97,27 @@ pub const MIXER_TIN_DUST: u32 = 1;
 /// ... for four bronze dust.
 pub const MIXER_BRONZE_DUST: u32 = 4;
 
+/// GTM's `MachineRecipeLoader.alloySmelterList` bronze entry: EU a tick.
+pub const ALLOY_SMELTER_EUT: i32 = 16;
+/// ... its duration, in ticks: the output amount (4) times 50.
+pub const ALLOY_SMELTER_DURATION: u32 = 200;
+/// ... its inputs: three copper — dust or ingot, GTM registers all four
+/// input-form variants (ingot+dust, dust+ingot, ingot+ingot, dust+dust) ...
+pub const ALLOY_SMELTER_COPPER: u32 = 3;
+/// ... and one tin — dust or ingot ...
+pub const ALLOY_SMELTER_TIN: u32 = 1;
+/// ... for four bronze **ingots**: every variant's output is registered
+/// through `ChemicalHelper.get(ingot, ...)`, dust included.
+pub const ALLOY_SMELTER_BRONZE_INGOTS: u32 = 4;
+
 /// The dust items the bronze recipe reads and writes.
 pub const COPPER_DUST_ITEM: &str = "gtceu:copper_dust";
 pub const TIN_DUST_ITEM: &str = "gtceu:tin_dust";
 pub const BRONZE_DUST_ITEM: &str = "gtceu:bronze_dust";
+/// The ingot forms the alloy smelter reads and writes.
+pub const COPPER_INGOT_ITEM: &str = "gtceu:copper_ingot";
+pub const TIN_INGOT_ITEM: &str = "gtceu:tin_ingot";
+pub const BRONZE_INGOT_ITEM: &str = "gtceu:bronze_ingot";
 
 // ---------------------------------------------------------------------------
 // The LP steam macerator
@@ -185,6 +202,95 @@ impl SteamMacerator {
     pub fn clamped(mut self) -> Self {
         self.steam_mb = self.steam_mb.clamp(0, STEAM_MACERATOR_TANK_MB);
         self.progress = self.progress.min(STEAM_MACERATOR_DURATION);
+        self
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The LP steam alloy smelter
+// ---------------------------------------------------------------------------
+
+/// `SimpleSteamMachine.createSteamTank`: 16 buckets, `IO.IN` — the same tank
+/// as the steam macerator's.
+pub const STEAM_ALLOY_SMELTER_TANK_MB: i32 = 16_000;
+/// `SimpleSteamMachine.getConversionRate` at low pressure: millibuckets of
+/// steam one EU of the recipe's `EUt` turns into.
+pub const STEAM_ALLOY_SMELTER_CONVERSION: i32 = 1;
+/// `SimpleSteamMachine.recipeModifier`: a low-pressure machine doubles every
+/// recipe's duration — the 200-tick bronze recipe runs 400 ticks here (and
+/// the machine refuses recipes above LV tier; the bronze recipe is not).
+pub const STEAM_ALLOY_SMELTER_DURATION: u32 = ALLOY_SMELTER_DURATION * 2;
+/// Steam one alloy operation burns: [`ALLOY_SMELTER_EUT`] a tick, times the
+/// conversion rate, times the doubled duration — 6,400 mB, two and a half
+/// buckets of the tank per ingot quartet.
+pub const STEAM_ALLOY_SMELTER_STEAM_PER_OPERATION: i32 =
+    ALLOY_SMELTER_EUT * STEAM_ALLOY_SMELTER_CONVERSION * STEAM_ALLOY_SMELTER_DURATION as i32;
+
+/// The LP steam alloy smelter's saved state: its steam tank and its progress.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SteamAlloySmelter {
+    /// Steam in the tank, 0 to [`STEAM_ALLOY_SMELTER_TANK_MB`].
+    pub steam_mb: i32,
+    /// Ticks of the running operation done; 0 when idle.
+    pub progress: u32,
+}
+
+impl SteamAlloySmelter {
+    /// A freshly placed steam alloy smelter: an empty tank.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "tested pure API; the glue moves steam through the engine's own handlers"
+        )
+    )]
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// One server tick, with whether the input slots hold a recipe's inputs:
+    /// the tank pays [`ALLOY_SMELTER_EUT`] times the conversion rate a tick,
+    /// and the operation runs for [`STEAM_ALLOY_SMELTER_DURATION`] ticks.
+    pub fn tick(&mut self, has_recipe: bool) -> MaceratorStep {
+        if !has_recipe {
+            // No inputs that match: the operation is gone, not merely waiting.
+            self.progress = 0;
+            return MaceratorStep::Idle;
+        }
+        let per_tick = ALLOY_SMELTER_EUT * STEAM_ALLOY_SMELTER_CONVERSION;
+        if self.steam_mb < per_tick {
+            return MaceratorStep::Idle;
+        }
+        self.steam_mb -= per_tick;
+        self.progress += 1;
+        if self.progress >= STEAM_ALLOY_SMELTER_DURATION {
+            self.progress = 0;
+            return MaceratorStep::Finished;
+        }
+        MaceratorStep::Working
+    }
+
+    /// Put up to `amount` of steam in; what did not fit.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "tested pure API; the glue moves steam through the engine's own handlers"
+        )
+    )]
+    pub fn add_steam(&mut self, amount: i32) -> i32 {
+        let room = (STEAM_ALLOY_SMELTER_TANK_MB - self.steam_mb).max(0);
+        let moved = amount.max(0).min(room);
+        self.steam_mb += moved;
+        amount - moved
+    }
+
+    /// Clamp the state back into its ranges, as a loaded NBT might need.
+    #[must_use]
+    pub fn clamped(mut self) -> Self {
+        self.steam_mb = self.steam_mb.clamp(0, STEAM_ALLOY_SMELTER_TANK_MB);
+        self.progress = self.progress.min(STEAM_ALLOY_SMELTER_DURATION);
         self
     }
 }
@@ -703,6 +809,18 @@ pub fn macerator_output(input: &str) -> Option<&'static str> {
 pub fn mixer_output(copper_dust: u32, tin_dust: u32) -> Option<&'static str> {
     if copper_dust >= MIXER_COPPER_DUST && tin_dust >= MIXER_TIN_DUST {
         Some(BRONZE_DUST_ITEM)
+    } else {
+        None
+    }
+}
+
+/// The alloy smelter's output for the copper and tin its input slots hold
+/// between them: GTM's bronze recipe, 3 copper + 1 tin → 4 bronze ingots, in
+/// any of the four input-form variants the loader registers.
+#[must_use]
+pub fn alloy_smelter_output(copper: u32, tin: u32) -> Option<&'static str> {
+    if copper >= ALLOY_SMELTER_COPPER && tin >= ALLOY_SMELTER_TIN {
+        Some(BRONZE_INGOT_ITEM)
     } else {
         None
     }
@@ -1296,6 +1414,75 @@ mod tests {
     fn the_lp_steam_macerator_is_twice_as_slow_as_the_eu_one() {
         assert_eq!(STEAM_MACERATOR_DURATION, MACERATOR_DURATION * 2);
         assert_eq!(STEAM_MACERATOR_STEAM_PER_OPERATION, 1_600);
+    }
+
+    #[test]
+    fn the_steam_alloy_smelter_burns_sixteen_mb_a_tick() {
+        let mut smelter = SteamAlloySmelter {
+            steam_mb: 100,
+            ..SteamAlloySmelter::new()
+        };
+        assert_eq!(smelter.tick(true), MaceratorStep::Working);
+        assert_eq!(smelter.steam_mb, 84);
+        assert_eq!(smelter.progress, 1);
+    }
+
+    #[test]
+    fn the_steam_alloy_smelter_finishes_an_operation_on_two_and_a_half_buckets() {
+        // 16 mB a tick for 400 ticks is 6,400 mB: GTM's 16 EU/t bronze recipe
+        // at the low-pressure conversion rate, out of the sixteen-bucket tank.
+        let mut smelter = SteamAlloySmelter {
+            steam_mb: STEAM_ALLOY_SMELTER_TANK_MB,
+            ..SteamAlloySmelter::new()
+        };
+        let mut finished = false;
+        for _ in 0..STEAM_ALLOY_SMELTER_DURATION {
+            finished |= smelter.tick(true) == MaceratorStep::Finished;
+        }
+        assert!(finished);
+        assert_eq!(
+            smelter.steam_mb,
+            STEAM_ALLOY_SMELTER_TANK_MB - STEAM_ALLOY_SMELTER_STEAM_PER_OPERATION
+        );
+        assert_eq!(smelter.progress, 0);
+    }
+
+    #[test]
+    fn the_steam_alloy_smelter_idles_without_a_recipe_or_steam() {
+        let mut smelter = SteamAlloySmelter {
+            steam_mb: 15,
+            ..SteamAlloySmelter::new()
+        };
+        assert_eq!(smelter.tick(false), MaceratorStep::Idle);
+        // Fifteen mB is one short of the sixteen a tick pays.
+        assert_eq!(smelter.tick(true), MaceratorStep::Idle);
+        assert_eq!(smelter.progress, 0);
+        assert_eq!(smelter.steam_mb, 15);
+    }
+
+    #[test]
+    fn the_steam_alloy_smelter_tank_holds_sixteen_buckets() {
+        let mut smelter = SteamAlloySmelter::new();
+        assert_eq!(smelter.add_steam(20_000), 4_000);
+        assert_eq!(smelter.steam_mb, STEAM_ALLOY_SMELTER_TANK_MB);
+    }
+
+    #[test]
+    fn the_lp_steam_alloy_smelter_is_twice_as_slow_as_the_eu_one() {
+        assert_eq!(STEAM_ALLOY_SMELTER_DURATION, ALLOY_SMELTER_DURATION * 2);
+        assert_eq!(STEAM_ALLOY_SMELTER_STEAM_PER_OPERATION, 6_400);
+    }
+
+    #[test]
+    fn the_alloy_smelter_output_needs_three_copper_and_one_tin() {
+        assert_eq!(
+            alloy_smelter_output(3, 1),
+            Some(BRONZE_INGOT_ITEM),
+            "GTM's bronze recipe, in any input-form variant"
+        );
+        assert_eq!(alloy_smelter_output(4, 2), Some(BRONZE_INGOT_ITEM));
+        assert_eq!(alloy_smelter_output(2, 1), None);
+        assert_eq!(alloy_smelter_output(3, 0), None);
     }
 
     #[test]

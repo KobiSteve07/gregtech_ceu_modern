@@ -90,6 +90,7 @@ energy/fluid hand-off.
 | `gtceu:lv_macerator` | one iron ore → **two crushed iron ore**, **2 EU/t for 400 ticks** (800 EU), a 2,048 EU buffer, one input and one output slot. |
 | `gtceu:lv_mixer` | the bronze increment's machine, GTM's `mixer/dust_bronze` recipe verbatim: **3 copper dust + 1 tin dust → 4 bronze dust** at **7 EU/t for 400 ticks** (`VA[ULV] = 7`), two input slots and one output, fed by turbine-transferred EU. |
 | `gtceu:lp_steam_macerator` | the steam increment's machine: the macerator's recipe table at **2 mB of steam a tick for 800 ticks** (the low-pressure `recipeModifier` doubles the 400-tick duration; 1,600 mB an operation), a **16-bucket (16,000 mB) input-only steam tank**, one input and one output slot. The boiler pushes steam into it like the turbine. |
+| `gtceu:lp_steam_alloy_smelter` | the steam alloy smelter increment: GTM's alloy-smelter bronze recipe — **3 copper + 1 tin (dust or ingot, any arrangement) → 4 bronze ingots** at 16 EU/t for 200 ticks, doubled to **400 ticks at 16 mB a tick (6,400 mB an operation)** — the same 16-bucket input-only steam tank, two input slots and one output like the mixer's. The boiler pushes steam into it too. |
 | `gtceu:iron_ore` | the one ore the slice carries; the recipe table also accepts vanilla `minecraft:iron_ore` (both are in `c:ores/iron` upstream). |
 | `gtceu:crushed_iron_ore` | the output item. |
 
@@ -106,10 +107,10 @@ slice's reach.
   multiblocks (large boilers, the large turbine, EBF, distillation tower…), cables and
   pipes, covers, tools, circuits, the material system (dusts, ingots, plates, fluids),
   worldgen and ore veins, the recycler/rotor-decomposition recipes (`MaceratorLogic`),
-  the rest of the steam machines (extractor, compressor, forge hammer, furnace, alloy
-  smelter, rock crusher, the LP/HP miners…), the LV/MV/HV tiers above
+  the rest of the steam machines (extractor, compressor, forge hammer, furnace, rock
+  crusher, the LP/HP miners…), the LV/MV/HV tiers above
   the slice, the battery buffers, transformers.
-- **GUIs and screens** for the five machines: there is no `createUI` half here, so
+- **GUIs and screens** for the six machines: there is no `createUI` half here, so
   inserting is a right click and reading is `/gtceu status` (or the action bar). The
   machines keep their GT slot/tank shape so a later slice can add the screen.
 - **The boiler's ash output**: `SteamSolidBoilerMachine.afterWorking` drops ash/dark ash
@@ -166,13 +167,13 @@ section's table.
 
 | Hook | Version | What it did here |
 |---|---|---|
-| `block_entity` | 1 | a block entity for the five machines |
-| `block_entity_ticks` | 1 | all five tick on the server |
-| `block_entity_container` | 1 | the boiler's fuel slot, the macerator's input and output, the mixer's two inputs and output, the steam macerator's input and output |
-| `block_entity_fluids` | 1 | the boiler's water + steam tanks, the turbine's steam + distilled water, the steam macerator's 16,000 mB steam tank (API 54) |
+| `block_entity` | 1 | a block entity for the six machines |
+| `block_entity_ticks` | 1 | all six tick on the server |
+| `block_entity_container` | 1 | the boiler's fuel slot, the macerator's input and output, the mixer's and the steam alloy smelter's two inputs and output, the steam macerator's input and output |
+| `block_entity_fluids` | 1 | the boiler's water + steam tanks, the turbine's steam + distilled water, the steam macerator's and the steam alloy smelter's 16,000 mB steam tanks (API 54) |
 | `block_entity_energy` | 1 | the turbine's emitter and the macerator's and mixer's receivers (API 142, `V[LV] × 64`) |
 | `block_entity_tick` | 1/17 | one server tick of a machine |
-| `level_tick_post` | 1 | the boiler→turbine and boiler→steam-macerator steam pushes and the turbine→macerator/mixer energy pushes, where both blocks are in the world |
+| `level_tick_post` | 1 | the boiler→turbine/steam-macerator/steam-alloy-smelter steam pushes and the turbine→macerator/mixer energy pushes, where both blocks are in the world |
 | `place_block` | 1/14 | a placed machine faces the player, as `setPlacedBy` sets it, and its `recipe_logic_status` starts `idle` |
 | `right_click_block` | 1/21 | insert fuel, ore or dust, or read the machine |
 | `register_commands` / `perform_command` | 1/8 | `/gtceu status\|take\|fill` |

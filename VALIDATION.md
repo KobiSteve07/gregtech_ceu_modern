@@ -289,3 +289,35 @@ Operational lessons from this pass:
   fresh launch can report success while the client's view still shows the old block; the
   interact raycast kept seeing the removed ore for a minute while `block` said air. Query
   the block before believing an interact error.
+
+## 12. The steam alloy smelter on Sunrise (2026-12-10)
+
+The LP steam alloy smelter (`gtceu:lp_steam_alloy_smelter`), verified in game at
+9,68,0 (boiler) / 10,68,0 (smelter), east of a freshly placed boiler:
+
+- **Steam supply**: the new boiler started with an empty tank (the old one had been left
+  full, and a full tank never changes, so `push_steam` never fires — see the lesson
+  below). Its first production after reaching 100 °C pushed straight into the smelter's
+  tank — 567 mB within seconds of steam, and the tank kept climbing through the whole
+  verification (8,831 → 13,121 → 13,502) as the boiler's temperature rose.
+- **Operation**: `/gtceu fill` topped the tank up (the fill arm works on steam), then
+  right-click inserted 4 copper dust into slot A and 4 tin dust into slot B — the
+  A-then-B fallback routing put them in the right slots. The machine ran its doubled
+  400-tick duration at 16 mB a tick and produced **4 bronze ingots** out of 3 copper
+  and 1 tin (the slots kept their remainders: copper 4→1, tin 4→3), the blockstate
+  flipping `working` → `idle` as the operation finished and the remaining inputs no
+  longer matched. `/gtceu take` pulled the `bronze_ingot ×4`.
+- **Recipe**: GTM's `steam_alloy_smelter_bronze` (`XXX/FMF/XXX`, six bronze small fluid
+  pipes, two furnaces, the bricked bronze hull) loads with no startup refusal — 44
+  recipes now.
+
+Operational lessons from this pass:
+
+- **A full boiler tank deadlocks the push.** `push_steam` fires only when the boiler's
+  steam amount *changes*; a full tank produces into the void (venting, faithfully) and
+  never changes, so no adjacent machine ever receives steam. To verify a push, the
+  boiler must start with room — place it fresh, or drain it first.
+- **Stray placed blocks block click rays.** A previous session's vanilla-fallback
+  placement (see section 11) had left an iron ore block at 10,69,0; the interact
+  raycast refused every click until it was removed. When an interact says "no face is
+  visible", check the blocks between the player and the target.

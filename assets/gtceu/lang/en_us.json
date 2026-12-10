@@ -67,5 +67,7 @@
   "block.gtceu.lv_mixer": "Basic Mixer",
   "block.gtceu.lp_steam_macerator": "Low Pressure Steam Macerator",
   "item.gtceu.bronze_pipe_small_fluid": "Small Bronze Fluid Pipe",
-  "item.gtceu.bronze_hull": "Bronze Machine Hull"
+  "item.gtceu.bronze_hull": "Bronze Machine Hull",
+  "block.gtceu.lp_steam_alloy_smelter": "Low Pressure Steam Alloy Smelter",
+  "item.gtceu.bricked_bronze_hull": "Bricked Bronze Hull"
 }

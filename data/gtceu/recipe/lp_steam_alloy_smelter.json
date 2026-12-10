@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "X": "gtceu:bronze_pipe_small_fluid",
+    "F": "minecraft:furnace",
+    "M": "gtceu:bricked_bronze_hull"
+  },
+  "pattern": [
+    "XXX",
+    "FMF",
+    "XXX"
+  ],
+  "result": {
+    "id": "gtceu:lp_steam_alloy_smelter"
+  }
+}

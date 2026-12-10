@@ -181,11 +181,48 @@ Macerator" from the jar):
   as the turbine (`push_steam`), and `/gtceu fill` fills its tank.
 - **Textures**: the small fluid pipe from the jar's `block/pipe/pipe_small_in.png`,
   tinted with GT bronze `0xffc370` by `src * c >> 8` — the same bake as the normal pipe.
-  GT carries no hull item texture (the hull blocks render through a tiered overlay), so
-  the bronze hull item is a cube of the jar's real bronze casing texture,
-  `machine_casing_bronze_plated_bricks.png`, an emulation recorded here. The machine's
-  own block model reuses the electric macerator's cube (steam-hull model not carried, as
-  with the other machines).
+  The bronze hull item is a cube of the jar's real bronze casing texture — an emulation
+  recorded here, and corrected by the steam alloy smelter increment below: GTM's
+  `bronze_machine_casing` (this recipe's `BRONZE_HULL`) renders through
+  `createSteamCasingModel("bronze")`, i.e. the jar's `block/casings/steam/bronze/`
+  textures, not the solid `machine_casing_bronze_plated_bricks.png` the first pass used.
+  The machine's own block model reuses the electric macerator's cube (steam-hull model
+  not carried, as with the other machines).
+
+## The steam alloy smelter increment — the LP steam alloy smelter (`tools/assemble_steam_alloy.py`)
+
+GTM's second workable steam machine, `gtceu:lp_steam_alloy_smelter`
+(`GTMachines.STEAM_ALLOY_SMELTER`, `registerSimpleSteamMachines("alloy_smelter",
+ALLOY_SMELTER_RECIPES)`, lang "Low Pressure Steam Alloy Smelter" from the jar):
+
+- **Recipe**: GTM's `steam_alloy_smelter_bronze` (`MetaTileEntityLoader`): `XXX / FMF /
+  XXX` with `M` = `GTBlocks.BRONZE_BRICKS_HULL` — the `bronze_brick_casing` steam casing
+  of the `bricked_bronze` material, a *different* block from the macerator's `BRONZE_HULL`
+  — `X` = six bronze small fluid pipes, `F` = two vanilla furnaces. The port names the
+  new hull item `bronze_bricks_hull`, after GT's own `steam_casing_bricked_bronze` lang
+  "Bricked Bronze Hull".
+- **Machine recipe**: GTM's `MachineRecipeLoader.alloySmelterList` bronze entry —
+  3 copper + 1 tin → 4 bronze **ingots** at 4 × 50 = 200 ticks, 16 EU/t. All four
+  input-form variants (ingot+dust, dust+ingot, ingot+ingot, dust+dust) are registered
+  with `ChemicalHelper.get(ingot, ...)` outputs, so the port's recipe table accepts
+  copper dust or ingot × 3 and tin dust or ingot × 1 in any arrangement — matching by
+  content across the two input slots, as the mixer's does.
+- **Steam mechanics**: the same `SimpleSteamMachine` rules as the macerator — 16-bucket
+  tank, 1 mB/EU at low pressure, ×2 `recipeModifier` — so the 200-tick, 16 EU/t recipe
+  runs 400 ticks burning 16 mB a tick, 6,400 mB an operation. Venting and the above-LV
+  recipe cap are not carried, as with the macerator.
+- **Slot layout**: two inputs and one output, following the port's mixer for the same
+  3+1 shape; GTM's exact alloy-smelter slot arrangement is not carried.
+- **Steam supply**: `push_steam` targets the smelter as well, and `/gtceu fill` fills
+  its tank — verified live: the boiler's empty-tank first production pushed 567 mB into
+  it within seconds, and the tank kept climbing through the operation.
+- **Textures**: the machine's front overlays from the jar
+  (`block/machines/alloy_smelter/overlay_front{,_active}.png`; the jar carries no top
+  overlay for this machine, so the model drops the mixer's up-overlay element and keeps
+  the LV casing's top face), the bricked bronze hull from
+  `block/casings/steam/bricked_bronze/side.png`, and the bronze hull corrected to
+  `block/casings/steam/bronze/side.png`. The block model is the LV casing cube with the
+  front overlay — the same hull emulation as the port's other machines.
 
 ## Written by `tools/assemble_content.py`
 

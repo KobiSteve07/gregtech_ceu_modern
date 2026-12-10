@@ -40,13 +40,15 @@ use mod_api::{
 };
 
 use crate::runtime::{
-    Boiler, BRONZE_DUST_ITEM, COPPER_DUST_ITEM, MACERATOR_CAPACITY, MACERATOR_CRUSHED,
-    MACERATOR_DURATION, MACERATOR_EUT, MAX_TEMPERATURE, MIXER_BRONZE_DUST, MIXER_CAPACITY,
-    MIXER_COPPER_DUST, MIXER_DURATION, MIXER_EUT, MIXER_TIN_DUST, Macerator, MaceratorStep, Mixer,
-    STEAM_MACERATOR_CONVERSION, STEAM_MACERATOR_DURATION, STEAM_MACERATOR_TANK_MB, SteamMacerator,
-    STEAM_TANK_MB, TURBINE_CAPACITY, TURBINE_DURATION, TURBINE_MAX_TRANSFER,
-    TURBINE_OUTPUT_TANK_MB, TURBINE_STEAM_TANK_MB, TIN_DUST_ITEM, Turbine, WATER_TANK_MB,
-    burn_ticks_for, macerator_output, mixer_output,
+    Boiler, ALLOY_SMELTER_BRONZE_INGOTS, ALLOY_SMELTER_COPPER, ALLOY_SMELTER_EUT, ALLOY_SMELTER_TIN,
+    BRONZE_DUST_ITEM, BRONZE_INGOT_ITEM, COPPER_DUST_ITEM, COPPER_INGOT_ITEM, MACERATOR_CAPACITY,
+    MACERATOR_CRUSHED, MACERATOR_DURATION, MACERATOR_EUT, MAX_TEMPERATURE, MIXER_BRONZE_DUST,
+    MIXER_CAPACITY, MIXER_COPPER_DUST, MIXER_DURATION, MIXER_EUT, MIXER_TIN_DUST, Macerator,
+    MaceratorStep, Mixer, STEAM_ALLOY_SMELTER_DURATION, STEAM_ALLOY_SMELTER_TANK_MB,
+    STEAM_MACERATOR_CONVERSION, STEAM_MACERATOR_DURATION, STEAM_MACERATOR_TANK_MB, SteamAlloySmelter,
+    SteamMacerator, STEAM_TANK_MB, TIN_DUST_ITEM, TIN_INGOT_ITEM, TURBINE_CAPACITY,
+    TURBINE_DURATION, TURBINE_MAX_TRANSFER, TURBINE_OUTPUT_TANK_MB, TURBINE_STEAM_TANK_MB, Turbine,
+    WATER_TANK_MB, alloy_smelter_output, burn_ticks_for, macerator_output, mixer_output,
 };
 
 const BOILER: &str = "gtceu:lp_steam_solid_boiler";
@@ -54,6 +56,7 @@ const TURBINE: &str = "gtceu:lv_steam_turbine";
 const MACERATOR: &str = "gtceu:lv_macerator";
 const MIXER: &str = "gtceu:lv_mixer";
 const STEAM_MACERATOR: &str = "gtceu:lp_steam_macerator";
+const STEAM_ALLOY_SMELTER: &str = "gtceu:lp_steam_alloy_smelter";
 const STEAM: &str = "gtceu:steam";
 const DISTILLED_WATER: &str = "gtceu:distilled_water";
 const WATER: &str = "minecraft:water";
@@ -94,6 +97,12 @@ const MIXER_OUTPUT: usize = 2;
 const STEAM_MACERATOR_INPUT: usize = 0;
 const STEAM_MACERATOR_OUTPUT: usize = 1;
 const STEAM_MACERATOR_STEAM: usize = 0;
+// The LP steam alloy smelter's two inputs and output, as the mixer's, and its
+// single steam tank.
+const STEAM_ALLOY_SMELTER_INPUT_A: usize = 0;
+const STEAM_ALLOY_SMELTER_INPUT_B: usize = 1;
+const STEAM_ALLOY_SMELTER_OUTPUT: usize = 2;
+const STEAM_ALLOY_SMELTER_STEAM: usize = 0;
 
 fn read_int(nbt: &Compound, key: &str) -> i32 {
     match nbt.get(&key.into()) {
@@ -221,7 +230,7 @@ fn merge_data(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], data: C
 fn is_machine(block: &str) -> bool {
     matches!(
         block,
-        BOILER | TURBINE | MACERATOR | MIXER | STEAM_MACERATOR
+        BOILER | TURBINE | MACERATOR | MIXER | STEAM_MACERATOR | STEAM_ALLOY_SMELTER
     )
 }
 
@@ -258,23 +267,29 @@ impl Hooks for Mod {
             .block_entity_type("lp_steam_macerator")
             .blocks(&[STEAM_MACERATOR])
             .build();
+        let steam_alloy_smelter = r
+            .block_entity_type("lp_steam_alloy_smelter")
+            .blocks(&[STEAM_ALLOY_SMELTER])
+            .build();
 
         let _ = r.block_entity_part(&boiler, MachinePart);
         let _ = r.block_entity_part(&turbine, MachinePart);
         let _ = r.block_entity_part(&macerator, MachinePart);
         let _ = r.block_entity_part(&mixer, MachinePart);
         let _ = r.block_entity_part(&steam_macerator, MachinePart);
+        let _ = r.block_entity_part(&steam_alloy_smelter, MachinePart);
 
         let boiler_block = r.block_key(BOILER);
         let turbine_block = r.block_key(TURBINE);
         let macerator_block = r.block_key(MACERATOR);
         let mixer_block = r.block_key(MIXER);
         let steam_macerator_block = r.block_key(STEAM_MACERATOR);
+        let steam_alloy_smelter_block = r.block_key(STEAM_ALLOY_SMELTER);
         let all = |count: usize| -> Vec<usize> { (0..count).collect() };
 
         // `native_block_entity_container`: the boiler's fuel slot, the
-        // macerator's input and output, the mixer's two inputs and output.
-        // The turbine holds no items.
+        // macerator's input and output, the mixer's and the steam alloy
+        // smelter's two inputs and output. The turbine holds no items.
         r.block_container(
             &boiler_block,
             ModContainer {
@@ -319,6 +334,17 @@ impl Hooks for Mod {
                 menu: None,
             },
         );
+        r.block_container(
+            &steam_alloy_smelter_block,
+            ModContainer {
+                slots: 3,
+                faces: std::array::from_fn(|_| all(3)),
+                inputs: vec![STEAM_ALLOY_SMELTER_INPUT_A, STEAM_ALLOY_SMELTER_INPUT_B],
+                outputs: vec![STEAM_ALLOY_SMELTER_OUTPUT],
+                insert_rules: vec![],
+                menu: None,
+            },
+        );
 
         // `native_block_entity_fluids`: the boiler's water + steam tanks and
         // the turbine's steam + distilled water, as `IO.IN`/`IO.OUT`.
@@ -340,6 +366,12 @@ impl Hooks for Mod {
         steam_macerator_tanks.inputs = vec![STEAM_MACERATOR_STEAM];
         steam_macerator_tanks.outputs = vec![];
         r.block_fluids(&steam_macerator_block, steam_macerator_tanks);
+        let mut steam_alloy_smelter_tanks = ModFluidTanks::default();
+        steam_alloy_smelter_tanks.tanks = vec![STEAM_ALLOY_SMELTER_TANK_MB];
+        steam_alloy_smelter_tanks.faces = std::array::from_fn(|_| all(1));
+        steam_alloy_smelter_tanks.inputs = vec![STEAM_ALLOY_SMELTER_STEAM];
+        steam_alloy_smelter_tanks.outputs = vec![];
+        r.block_fluids(&steam_alloy_smelter_block, steam_alloy_smelter_tanks);
 
         // `native_block_entity_energy` (API 142): the turbine emits one LV amp
         // and the macerator receives one; both are `V[LV] * 64` = 2,048 EU.
@@ -639,6 +671,51 @@ impl Hooks for Mod {
                     );
                 }
             }
+            STEAM_ALLOY_SMELTER => {
+                let id = item_id(host, held.item());
+                if id != COPPER_DUST_ITEM
+                    && id != COPPER_INGOT_ITEM
+                    && id != TIN_DUST_ITEM
+                    && id != TIN_INGOT_ITEM
+                {
+                    say(
+                        host,
+                        player,
+                        format!("{id} is not an alloy smelter input in this slice"),
+                    );
+                    return Flow::Cancel;
+                }
+                // The first input slot that takes it, else the second: GT's
+                // alloy smelter sorts its inputs across its slots by content,
+                // as the mixer's does.
+                let mut moved = insert(
+                    host,
+                    level,
+                    pos,
+                    STEAM_ALLOY_SMELTER_INPUT_A,
+                    player,
+                    event.click.hand,
+                    &held,
+                );
+                if moved == 0 {
+                    moved = insert(
+                        host,
+                        level,
+                        pos,
+                        STEAM_ALLOY_SMELTER_INPUT_B,
+                        player,
+                        event.click.hand,
+                        &held,
+                    );
+                }
+                if moved > 0 {
+                    say(
+                        host,
+                        player,
+                        format!("Inserted {id} x{moved} into the {name}"),
+                    );
+                }
+            }
             _ => {
                 let line = status_text(host, level, pos, "");
                 say(host, player, line);
@@ -800,6 +877,7 @@ impl BlockEntityPart for MachinePart {
             Some(MACERATOR) => tick_macerator(&mut event.subject),
             Some(MIXER) => tick_mixer(&mut event.subject),
             Some(STEAM_MACERATOR) => tick_steam_macerator(&mut event.subject),
+            Some(STEAM_ALLOY_SMELTER) => tick_steam_alloy_smelter(&mut event.subject),
             _ => {}
         }
     }
@@ -1306,6 +1384,174 @@ fn finish_steam_maceration(
     });
 }
 
+// ---------------------------------------------------------------------------
+// The LP steam alloy smelter
+// ---------------------------------------------------------------------------
+
+fn steam_alloy_smelter_from(nbt: &Compound) -> SteamAlloySmelter {
+    let tanks = read_tanks(nbt, 1);
+    SteamAlloySmelter {
+        steam_mb: tank_amount(&tanks, STEAM_ALLOY_SMELTER_STEAM, STEAM),
+        progress: read_int(nbt, KEY_PROGRESS).max(0) as u32,
+    }
+    .clamped()
+}
+
+fn store_steam_alloy_smelter(scope: &mut mod_api::BlockEntityScope<'_>, sm: &SteamAlloySmelter) {
+    let steam = if sm.steam_mb > 0 {
+        Some(STEAM.to_owned())
+    } else {
+        None
+    };
+    let tanks: [Tank; 1] = [(steam, sm.steam_mb.clamp(0, STEAM_ALLOY_SMELTER_TANK_MB))];
+    let _ = scope.with_view(|mut view| {
+        set_int(&mut view, KEY_PROGRESS, sm.progress as i32);
+        let _ = view.set_nbt(KEY_FLUIDS.into(), Some(tanks_tag(&tanks)));
+    });
+}
+
+/// How much copper and tin the two input slots hold between them, in any
+/// arrangement and in any of the dust/ingot forms — GTM registers all four
+/// input-form variants of the bronze recipe, and the machine matches its
+/// inputs by content, as the mixer's does.
+fn alloy_counts(
+    host: &dyn mod_api::Host,
+    slot_a: Option<&ItemStack>,
+    slot_b: Option<&ItemStack>,
+) -> (u32, u32) {
+    let mut copper = 0;
+    let mut tin = 0;
+    for stack in [slot_a, slot_b].into_iter().flatten() {
+        match item_id(host, stack.item()).as_str() {
+            COPPER_DUST_ITEM | COPPER_INGOT_ITEM => copper += stack.count(),
+            TIN_DUST_ITEM | TIN_INGOT_ITEM => tin += stack.count(),
+            _ => {}
+        }
+    }
+    (copper, tin)
+}
+
+/// The alloy smelter's result for the inputs: GTM's bronze recipe, or None
+/// when the inputs do not match or the output slot cannot take the quartet.
+fn alloy_result(
+    host: &dyn mod_api::Host,
+    copper: u32,
+    tin: u32,
+    output: Option<&ItemStack>,
+) -> Option<ItemKey> {
+    alloy_smelter_output(copper, tin)?;
+    let result_key = host.item_key(&Identifier::parse_namespaced(BRONZE_INGOT_ITEM)?)?;
+    let limit = host.max_stack_size(result_key).unwrap_or(64);
+    let fits = match output {
+        None => true,
+        Some(out) => {
+            item_id(host, out.item()) == BRONZE_INGOT_ITEM
+                && out.count() + ALLOY_SMELTER_BRONZE_INGOTS <= limit
+        }
+    };
+    fits.then_some(result_key)
+}
+
+/// One tick of the LP steam alloy smelter: the tank pays sixteen millibuckets
+/// a tick for the doubled 400-tick duration, then four bronze ingots out of
+/// three copper and one tin.
+fn tick_steam_alloy_smelter(scope: &mut mod_api::BlockEntityScope<'_>) {
+    let Some((slot_a, slot_b, output, mut sm, pos, level, active)) = scope.with_view(|view| {
+        (
+            view.item_slot(STEAM_ALLOY_SMELTER_INPUT_A as u32)
+                .and_then(|slot| slot.to_owned()),
+            view.item_slot(STEAM_ALLOY_SMELTER_INPUT_B as u32)
+                .and_then(|slot| slot.to_owned()),
+            view.item_slot(STEAM_ALLOY_SMELTER_OUTPUT as u32)
+                .and_then(|slot| slot.to_owned()),
+            steam_alloy_smelter_from(view.nbt()),
+            view.position(),
+            view.level(),
+            read_active(view.nbt()),
+        )
+    }) else {
+        return;
+    };
+    // A halted smelter does nothing and shows idle, as GT's `setActive(false)`;
+    // its venting cycle is not carried.
+    if !active {
+        switch_status(scope.host(), level, pos, false);
+        return;
+    }
+    let result = {
+        let host = scope.host();
+        let (copper, tin) = alloy_counts(host, slot_a.as_ref(), slot_b.as_ref());
+        alloy_result(host, copper, tin, output.as_ref())
+    };
+    let step = sm.tick(result.is_some());
+    if step == MaceratorStep::Finished {
+        if let Some(result) = result {
+            finish_alloy_smelting(scope, slot_a, slot_b, output, result);
+        }
+    }
+    store_steam_alloy_smelter(scope, &sm);
+    switch_status(scope.host(), level, pos, sm.progress > 0);
+}
+
+/// Spend three copper and one tin from whichever slots hold them, in any of
+/// the dust/ingot forms, and put the four bronze ingots in the output, as
+/// `finish_mixing` does for the electric machine's slots.
+fn finish_alloy_smelting(
+    scope: &mut mod_api::BlockEntityScope<'_>,
+    slot_a: Option<ItemStack>,
+    slot_b: Option<ItemStack>,
+    output: Option<ItemStack>,
+    result: ItemKey,
+) {
+    let limit = {
+        let host = scope.host();
+        host.max_stack_size(result).unwrap_or(64)
+    };
+    let merged = match output {
+        Some(mut stack) => {
+            let count = stack
+                .count()
+                .saturating_add(ALLOY_SMELTER_BRONZE_INGOTS)
+                .min(limit);
+            let _ = stack.set_count(count);
+            Some(stack)
+        }
+        None => ItemStack::new(result, ALLOY_SMELTER_BRONZE_INGOTS.min(limit)),
+    };
+    // Spend from whichever slot holds the metal, GT's alloy smelter matching
+    // its inputs by content rather than slot; the host borrow ends here so
+    // the slot writes below can take the scope mutably.
+    let (next_a, next_b) = {
+        let host = scope.host();
+        let mut copper_left = ALLOY_SMELTER_COPPER;
+        let mut tin_left = ALLOY_SMELTER_TIN;
+        let mut spend = |stack: Option<ItemStack>| -> Option<ItemStack> {
+            let stack = stack?;
+            let id = item_id(host, stack.item());
+            let take = match id.as_str() {
+                COPPER_DUST_ITEM | COPPER_INGOT_ITEM => copper_left.min(stack.count()),
+                TIN_DUST_ITEM | TIN_INGOT_ITEM => tin_left.min(stack.count()),
+                _ => 0,
+            };
+            if id == COPPER_DUST_ITEM || id == COPPER_INGOT_ITEM {
+                copper_left -= take;
+            } else if id == TIN_DUST_ITEM || id == TIN_INGOT_ITEM {
+                tin_left -= take;
+            }
+            let left = stack.count().saturating_sub(take);
+            ItemStack::new(stack.item(), left)
+        };
+        (spend(slot_a), spend(slot_b))
+    };
+    let _ = scope.with_view(|mut view| {
+        let _ = view.set_item_slot(STEAM_ALLOY_SMELTER_OUTPUT as u32, merged);
+        // Unconditional, as the macerator's: a spent slot must clear, not
+        // linger as a zero-count phantom.
+        let _ = view.set_item_slot(STEAM_ALLOY_SMELTER_INPUT_A as u32, next_a);
+        let _ = view.set_item_slot(STEAM_ALLOY_SMELTER_INPUT_B as u32, next_b);
+    });
+}
+
 /// Spend the recipe's three copper and one tin dust from whichever input
 /// slot holds them, and put the four bronze dust in the output.
 fn finish_mixing(
@@ -1335,7 +1581,7 @@ fn finish_mixing(
         let mut copper_left = MIXER_COPPER_DUST;
         let mut tin_left = MIXER_TIN_DUST;
         let mut spend = |stack: Option<ItemStack>| -> Option<ItemStack> {
-            let mut stack = stack?;
+            let stack = stack?;
             let id = item_id(host, stack.item());
             let take = match id.as_str() {
                 COPPER_DUST_ITEM => copper_left.min(stack.count()),
@@ -1434,6 +1680,9 @@ fn push_steam(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
         let (cap, index, count) = match block_at(host, level, target).as_deref() {
             Some(TURBINE) => (TURBINE_STEAM_TANK_MB, TURBINE_STEAM, 2),
             Some(STEAM_MACERATOR) => (STEAM_MACERATOR_TANK_MB, STEAM_MACERATOR_STEAM, 1),
+            Some(STEAM_ALLOY_SMELTER) => {
+                (STEAM_ALLOY_SMELTER_TANK_MB, STEAM_ALLOY_SMELTER_STEAM, 1)
+            }
             _ => continue,
         };
         let Some(to) = entity_data(host, level, target) else {
@@ -1636,6 +1885,23 @@ fn status_text(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], tag: &
                 output,
             )
         }
+        STEAM_ALLOY_SMELTER => {
+            let sm = steam_alloy_smelter_from(&data);
+            let input_a = slot_text(host, &entity, STEAM_ALLOY_SMELTER_INPUT_A);
+            let input_b = slot_text(host, &entity, STEAM_ALLOY_SMELTER_INPUT_B);
+            let output = slot_text(host, &entity, STEAM_ALLOY_SMELTER_OUTPUT);
+            format!(
+                "gtceu steam alloy smelter {at} steam={}/{} progress={}/{} mb/t={} input_a={} input_b={} output={}",
+                sm.steam_mb,
+                STEAM_ALLOY_SMELTER_TANK_MB,
+                sm.progress,
+                STEAM_ALLOY_SMELTER_DURATION,
+                ALLOY_SMELTER_EUT,
+                input_a,
+                input_b,
+                output,
+            )
+        }
         _ => format!("gtceu nothing{at}"),
     }
 }
@@ -1661,6 +1927,7 @@ fn take_output(
         Some(MACERATOR) => MACERATOR_OUTPUT,
         Some(MIXER) => MIXER_OUTPUT,
         Some(STEAM_MACERATOR) => STEAM_MACERATOR_OUTPUT,
+        Some(STEAM_ALLOY_SMELTER) => STEAM_ALLOY_SMELTER_OUTPUT,
         _ => return nothing,
     };
     let Some(handler) = level.capability(host, &mod_api::ITEMS, pos, None) else {
@@ -1703,6 +1970,9 @@ fn fill_tank(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], amount: 
         BOILER => (WATER, BOILER_WATER, WATER_TANK_MB, 2),
         TURBINE => (STEAM, TURBINE_STEAM, TURBINE_STEAM_TANK_MB, 2),
         STEAM_MACERATOR => (STEAM, STEAM_MACERATOR_STEAM, STEAM_MACERATOR_TANK_MB, 1),
+        STEAM_ALLOY_SMELTER => {
+            (STEAM, STEAM_ALLOY_SMELTER_STEAM, STEAM_ALLOY_SMELTER_TANK_MB, 1)
+        }
         _ => return nothing,
     };
     let Some(mut data) = entity_data(host, level, pos) else {

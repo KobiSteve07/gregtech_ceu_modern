@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,recipe_logic_status=idle": {
+      "model": "gtceu:block/machine/lp_steam_alloy_smelter"
+    },
+    "facing=north,recipe_logic_status=working": {
+      "model": "gtceu:block/machine/lp_steam_alloy_smelter_active"
+    },
+    "facing=east,recipe_logic_status=idle": {
+      "model": "gtceu:block/machine/lp_steam_alloy_smelter",
+      "y": 90
+    },
+    "facing=east,recipe_logic_status=working": {
+      "model": "gtceu:block/machine/lp_steam_alloy_smelter_active",
+      "y": 90
+    },
+    "facing=south,recipe_logic_status=idle": {
+      "model": "gtceu:block/machine/lp_steam_alloy_smelter",
+      "y": 180
+    },
+    "facing=south,recipe_logic_status=working": {
+      "model": "gtceu:block/machine/lp_steam_alloy_smelter_active",
+      "y": 180
+    },
+    "facing=west,recipe_logic_status=idle": {
+      "model": "gtceu:block/machine/lp_steam_alloy_smelter",
+      "y": 270
+    },
+    "facing=west,recipe_logic_status=working": {
+      "model": "gtceu:block/machine/lp_steam_alloy_smelter_active",
+      "y": 270
+    }
+  }
+}
