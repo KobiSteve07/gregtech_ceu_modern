@@ -102,6 +102,93 @@ pub const COPPER_DUST_ITEM: &str = "gtceu:copper_dust";
 pub const TIN_DUST_ITEM: &str = "gtceu:tin_dust";
 pub const BRONZE_DUST_ITEM: &str = "gtceu:bronze_dust";
 
+// ---------------------------------------------------------------------------
+// The LP steam macerator
+// ---------------------------------------------------------------------------
+
+/// `SimpleSteamMachine.createSteamTank`: 16 buckets, `IO.IN`.
+pub const STEAM_MACERATOR_TANK_MB: i32 = 16_000;
+/// `SimpleSteamMachine.getConversionRate` at low pressure: millibuckets of
+/// steam one EU of the recipe's `EUt` turns into.
+pub const STEAM_MACERATOR_CONVERSION: i32 = 1;
+/// `SimpleSteamMachine.recipeModifier`: a low-pressure machine doubles every
+/// recipe's duration (and refuses recipes above LV tier; this slice's single
+/// macerator recipe is not).
+pub const STEAM_MACERATOR_DURATION: u32 = MACERATOR_DURATION * 2;
+/// Steam one macerator operation burns: [`MACERATOR_EUT`] a tick, times the
+/// conversion rate, times the doubled duration.
+pub const STEAM_MACERATOR_STEAM_PER_OPERATION: i32 =
+    MACERATOR_EUT * STEAM_MACERATOR_CONVERSION * STEAM_MACERATOR_DURATION as i32;
+
+/// The LP steam macerator's saved state: its steam tank and its progress.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SteamMacerator {
+    /// Steam in the tank, 0 to [`STEAM_MACERATOR_TANK_MB`].
+    pub steam_mb: i32,
+    /// Ticks of the running operation done; 0 when idle.
+    pub progress: u32,
+}
+
+impl SteamMacerator {
+    /// A freshly placed steam macerator: an empty tank.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "tested pure API; the glue moves steam through the engine's own handlers"
+        )
+    )]
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// One server tick, with whether the input slot holds a recipe's input:
+    /// the tank pays [`MACERATOR_EUT`] times the conversion rate a tick, and
+    /// the operation runs for [`STEAM_MACERATOR_DURATION`] ticks.
+    pub fn tick(&mut self, has_recipe: bool) -> MaceratorStep {
+        if !has_recipe {
+            // No input that matches: the operation is gone, not merely waiting.
+            self.progress = 0;
+            return MaceratorStep::Idle;
+        }
+        let per_tick = MACERATOR_EUT * STEAM_MACERATOR_CONVERSION;
+        if self.steam_mb < per_tick {
+            return MaceratorStep::Idle;
+        }
+        self.steam_mb -= per_tick;
+        self.progress += 1;
+        if self.progress >= STEAM_MACERATOR_DURATION {
+            self.progress = 0;
+            return MaceratorStep::Finished;
+        }
+        MaceratorStep::Working
+    }
+
+    /// Put up to `amount` of steam in; what did not fit.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "tested pure API; the glue moves steam through the engine's own handlers"
+        )
+    )]
+    pub fn add_steam(&mut self, amount: i32) -> i32 {
+        let room = (STEAM_MACERATOR_TANK_MB - self.steam_mb).max(0);
+        let moved = amount.max(0).min(room);
+        self.steam_mb += moved;
+        amount - moved
+    }
+
+    /// Clamp the state back into its ranges, as a loaded NBT might need.
+    #[must_use]
+    pub fn clamped(mut self) -> Self {
+        self.steam_mb = self.steam_mb.clamp(0, STEAM_MACERATOR_TANK_MB);
+        self.progress = self.progress.min(STEAM_MACERATOR_DURATION);
+        self
+    }
+}
+
 /// The one ore this slice carries, as the block the jar registers.
 pub const IRON_ORE: &str = "gtceu:iron_ore";
 /// The vanilla block of the same ore: `c:ores/iron` holds both upstream.
@@ -1153,6 +1240,62 @@ mod tests {
         assert_eq!(MIXER_BRONZE_DUST, 4);
         assert_eq!(MIXER_EUT, 7);
         assert_eq!(MIXER_DURATION, 400);
+    }
+
+    #[test]
+    fn the_steam_macerator_burns_two_mb_a_tick() {
+        let mut steam_macerator = SteamMacerator {
+            steam_mb: 100,
+            ..SteamMacerator::new()
+        };
+        assert_eq!(steam_macerator.tick(true), MaceratorStep::Working);
+        assert_eq!(steam_macerator.steam_mb, 98);
+        assert_eq!(steam_macerator.progress, 1);
+    }
+
+    #[test]
+    fn the_steam_macerator_finishes_an_operation_on_one_tank_full() {
+        // 2 mB a tick for 800 ticks is 1,600 mB: one operation out of the
+        // sixteen-bucket tank, with the rest left for the next.
+        let mut steam_macerator = SteamMacerator {
+            steam_mb: STEAM_MACERATOR_TANK_MB,
+            ..SteamMacerator::new()
+        };
+        let mut finished = false;
+        for _ in 0..STEAM_MACERATOR_DURATION {
+            finished |= steam_macerator.tick(true) == MaceratorStep::Finished;
+        }
+        assert!(finished);
+        assert_eq!(
+            steam_macerator.steam_mb,
+            STEAM_MACERATOR_TANK_MB - STEAM_MACERATOR_STEAM_PER_OPERATION
+        );
+        assert_eq!(steam_macerator.progress, 0);
+    }
+
+    #[test]
+    fn the_steam_macerator_idles_without_a_recipe_or_steam() {
+        let mut steam_macerator = SteamMacerator {
+            steam_mb: 1,
+            ..SteamMacerator::new()
+        };
+        assert_eq!(steam_macerator.tick(false), MaceratorStep::Idle);
+        assert_eq!(steam_macerator.tick(true), MaceratorStep::Idle);
+        assert_eq!(steam_macerator.progress, 0);
+        assert_eq!(steam_macerator.steam_mb, 1);
+    }
+
+    #[test]
+    fn the_steam_macerator_tank_holds_sixteen_buckets() {
+        let mut steam_macerator = SteamMacerator::new();
+        assert_eq!(steam_macerator.add_steam(20_000), 4_000);
+        assert_eq!(steam_macerator.steam_mb, STEAM_MACERATOR_TANK_MB);
+    }
+
+    #[test]
+    fn the_lp_steam_macerator_is_twice_as_slow_as_the_eu_one() {
+        assert_eq!(STEAM_MACERATOR_DURATION, MACERATOR_DURATION * 2);
+        assert_eq!(STEAM_MACERATOR_STEAM_PER_OPERATION, 1_600);
     }
 
     #[test]

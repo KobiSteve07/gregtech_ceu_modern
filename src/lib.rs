@@ -43,6 +43,7 @@ use crate::runtime::{
     Boiler, BRONZE_DUST_ITEM, COPPER_DUST_ITEM, MACERATOR_CAPACITY, MACERATOR_CRUSHED,
     MACERATOR_DURATION, MACERATOR_EUT, MAX_TEMPERATURE, MIXER_BRONZE_DUST, MIXER_CAPACITY,
     MIXER_COPPER_DUST, MIXER_DURATION, MIXER_EUT, MIXER_TIN_DUST, Macerator, MaceratorStep, Mixer,
+    STEAM_MACERATOR_CONVERSION, STEAM_MACERATOR_DURATION, STEAM_MACERATOR_TANK_MB, SteamMacerator,
     STEAM_TANK_MB, TURBINE_CAPACITY, TURBINE_DURATION, TURBINE_MAX_TRANSFER,
     TURBINE_OUTPUT_TANK_MB, TURBINE_STEAM_TANK_MB, TIN_DUST_ITEM, Turbine, WATER_TANK_MB,
     burn_ticks_for, macerator_output, mixer_output,
@@ -52,6 +53,7 @@ const BOILER: &str = "gtceu:lp_steam_solid_boiler";
 const TURBINE: &str = "gtceu:lv_steam_turbine";
 const MACERATOR: &str = "gtceu:lv_macerator";
 const MIXER: &str = "gtceu:lv_mixer";
+const STEAM_MACERATOR: &str = "gtceu:lp_steam_macerator";
 const STEAM: &str = "gtceu:steam";
 const DISTILLED_WATER: &str = "gtceu:distilled_water";
 const WATER: &str = "minecraft:water";
@@ -88,6 +90,10 @@ const MACERATOR_OUTPUT: usize = 1;
 const MIXER_INPUT_A: usize = 0;
 const MIXER_INPUT_B: usize = 1;
 const MIXER_OUTPUT: usize = 2;
+// The LP steam macerator's input and output, and its single steam tank.
+const STEAM_MACERATOR_INPUT: usize = 0;
+const STEAM_MACERATOR_OUTPUT: usize = 1;
+const STEAM_MACERATOR_STEAM: usize = 0;
 
 fn read_int(nbt: &Compound, key: &str) -> i32 {
     match nbt.get(&key.into()) {
@@ -213,7 +219,10 @@ fn merge_data(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], data: C
 }
 
 fn is_machine(block: &str) -> bool {
-    matches!(block, BOILER | TURBINE | MACERATOR | MIXER)
+    matches!(
+        block,
+        BOILER | TURBINE | MACERATOR | MIXER | STEAM_MACERATOR
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -245,16 +254,22 @@ impl Hooks for Mod {
             .block_entity_type("lv_mixer")
             .blocks(&[MIXER])
             .build();
+        let steam_macerator = r
+            .block_entity_type("lp_steam_macerator")
+            .blocks(&[STEAM_MACERATOR])
+            .build();
 
         let _ = r.block_entity_part(&boiler, MachinePart);
         let _ = r.block_entity_part(&turbine, MachinePart);
         let _ = r.block_entity_part(&macerator, MachinePart);
         let _ = r.block_entity_part(&mixer, MachinePart);
+        let _ = r.block_entity_part(&steam_macerator, MachinePart);
 
         let boiler_block = r.block_key(BOILER);
         let turbine_block = r.block_key(TURBINE);
         let macerator_block = r.block_key(MACERATOR);
         let mixer_block = r.block_key(MIXER);
+        let steam_macerator_block = r.block_key(STEAM_MACERATOR);
         let all = |count: usize| -> Vec<usize> { (0..count).collect() };
 
         // `native_block_entity_container`: the boiler's fuel slot, the
@@ -293,6 +308,17 @@ impl Hooks for Mod {
                 menu: None,
             },
         );
+        r.block_container(
+            &steam_macerator_block,
+            ModContainer {
+                slots: 2,
+                faces: std::array::from_fn(|_| all(2)),
+                inputs: vec![STEAM_MACERATOR_INPUT],
+                outputs: vec![STEAM_MACERATOR_OUTPUT],
+                insert_rules: vec![],
+                menu: None,
+            },
+        );
 
         // `native_block_entity_fluids`: the boiler's water + steam tanks and
         // the turbine's steam + distilled water, as `IO.IN`/`IO.OUT`.
@@ -308,6 +334,12 @@ impl Hooks for Mod {
         turbine_tanks.inputs = vec![TURBINE_STEAM];
         turbine_tanks.outputs = vec![TURBINE_WATER];
         r.block_fluids(&turbine_block, turbine_tanks);
+        let mut steam_macerator_tanks = ModFluidTanks::default();
+        steam_macerator_tanks.tanks = vec![STEAM_MACERATOR_TANK_MB];
+        steam_macerator_tanks.faces = std::array::from_fn(|_| all(1));
+        steam_macerator_tanks.inputs = vec![STEAM_MACERATOR_STEAM];
+        steam_macerator_tanks.outputs = vec![];
+        r.block_fluids(&steam_macerator_block, steam_macerator_tanks);
 
         // `native_block_entity_energy` (API 142): the turbine emits one LV amp
         // and the macerator receives one; both are `V[LV] * 64` = 2,048 EU.
@@ -580,6 +612,33 @@ impl Hooks for Mod {
                     );
                 }
             }
+            STEAM_MACERATOR => {
+                let id = item_id(host, held.item());
+                if macerator_output(&id).is_none() {
+                    say(
+                        host,
+                        player,
+                        format!("{id} has no macerator recipe in this slice"),
+                    );
+                    return Flow::Cancel;
+                }
+                let moved = insert(
+                    host,
+                    level,
+                    pos,
+                    STEAM_MACERATOR_INPUT,
+                    player,
+                    event.click.hand,
+                    &held,
+                );
+                if moved > 0 {
+                    say(
+                        host,
+                        player,
+                        format!("Inserted {id} x{moved} into the {name}"),
+                    );
+                }
+            }
             _ => {
                 let line = status_text(host, level, pos, "");
                 say(host, player, line);
@@ -740,6 +799,7 @@ impl BlockEntityPart for MachinePart {
             Some(TURBINE) => tick_turbine(&mut event.subject),
             Some(MACERATOR) => tick_macerator(&mut event.subject),
             Some(MIXER) => tick_mixer(&mut event.subject),
+            Some(STEAM_MACERATOR) => tick_steam_macerator(&mut event.subject),
             _ => {}
         }
     }
@@ -1151,6 +1211,101 @@ fn tick_mixer(scope: &mut mod_api::BlockEntityScope<'_>) {
     switch_status(scope.host(), level, pos, mixer.progress > 0);
 }
 
+// ---------------------------------------------------------------------------
+// The LP steam macerator
+// ---------------------------------------------------------------------------
+
+fn steam_macerator_from(nbt: &Compound) -> SteamMacerator {
+    let tanks = read_tanks(nbt, 1);
+    SteamMacerator {
+        steam_mb: tank_amount(&tanks, STEAM_MACERATOR_STEAM, STEAM),
+        progress: read_int(nbt, KEY_PROGRESS).max(0) as u32,
+    }
+    .clamped()
+}
+
+fn store_steam_macerator(scope: &mut mod_api::BlockEntityScope<'_>, sm: &SteamMacerator) {
+    let steam = if sm.steam_mb > 0 {
+        Some(STEAM.to_owned())
+    } else {
+        None
+    };
+    let tanks: [Tank; 1] = [(steam, sm.steam_mb.clamp(0, STEAM_MACERATOR_TANK_MB))];
+    let _ = scope.with_view(|mut view| {
+        set_int(&mut view, KEY_PROGRESS, sm.progress as i32);
+        let _ = view.set_nbt(KEY_FLUIDS.into(), Some(tanks_tag(&tanks)));
+    });
+}
+
+/// One tick of the LP steam macerator: the tank pays two millibuckets a tick
+/// for the doubled 800-tick duration, then two crushed ore out of one ore.
+fn tick_steam_macerator(scope: &mut mod_api::BlockEntityScope<'_>) {
+    let Some((input, output, mut sm, pos, level, active)) = scope.with_view(|view| {
+        (
+            view.item_slot(STEAM_MACERATOR_INPUT as u32)
+                .and_then(|slot| slot.to_owned()),
+            view.item_slot(STEAM_MACERATOR_OUTPUT as u32)
+                .and_then(|slot| slot.to_owned()),
+            steam_macerator_from(view.nbt()),
+            view.position(),
+            view.level(),
+            read_active(view.nbt()),
+        )
+    }) else {
+        return;
+    };
+    // A halted steam macerator does nothing and shows idle, as GT's
+    // `setActive(false)`; its venting cycle is not carried.
+    if !active {
+        switch_status(scope.host(), level, pos, false);
+        return;
+    }
+    let result = {
+        let host = scope.host();
+        macerator_result(host, input.as_ref(), output.as_ref())
+    };
+    let step = sm.tick(result.is_some());
+    if step == MaceratorStep::Finished {
+        if let Some(result) = result {
+            finish_steam_maceration(scope, input, output, result);
+        }
+    }
+    store_steam_macerator(scope, &sm);
+    switch_status(scope.host(), level, pos, sm.progress > 0);
+}
+
+/// Spend the recipe's one ore and put its two crushed ores in the output, as
+/// `finish_maceration` does for the electric machine's slots.
+fn finish_steam_maceration(
+    scope: &mut mod_api::BlockEntityScope<'_>,
+    input: Option<ItemStack>,
+    output: Option<ItemStack>,
+    result: ItemKey,
+) {
+    let limit = {
+        let host = scope.host();
+        host.max_stack_size(result).unwrap_or(64)
+    };
+    let merged = match output {
+        Some(mut stack) => {
+            let count = stack.count().saturating_add(MACERATOR_CRUSHED).min(limit);
+            let _ = stack.set_count(count);
+            Some(stack)
+        }
+        None => ItemStack::new(result, MACERATOR_CRUSHED.min(limit)),
+    };
+    let next_input = input.and_then(|stack| {
+        let left = stack.count().saturating_sub(1);
+        ItemStack::new(stack.item(), left)
+    });
+    let _ = scope.with_view(|mut view| {
+        let _ = view.set_item_slot(STEAM_MACERATOR_OUTPUT as u32, merged);
+        // Unconditional: `None` clears the slot, so the last ore's consumption
+        // cannot leave a phantom stack behind to recipe against forever.
+        let _ = view.set_item_slot(STEAM_MACERATOR_INPUT as u32, next_input);
+    });
+}
+
 /// Spend the recipe's three copper and one tin dust from whichever input
 /// slot holds them, and put the four bronze dust in the output.
 fn finish_mixing(
@@ -1276,14 +1431,16 @@ fn push_steam(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
         }
         let normal = face.normal();
         let target = [pos[0] + normal[0], pos[1] + normal[1], pos[2] + normal[2]];
-        if block_at(host, level, target).as_deref() != Some(TURBINE) {
-            continue;
-        }
+        let (cap, index, count) = match block_at(host, level, target).as_deref() {
+            Some(TURBINE) => (TURBINE_STEAM_TANK_MB, TURBINE_STEAM, 2),
+            Some(STEAM_MACERATOR) => (STEAM_MACERATOR_TANK_MB, STEAM_MACERATOR_STEAM, 1),
+            _ => continue,
+        };
         let Some(to) = entity_data(host, level, target) else {
             continue;
         };
-        let mut to_tanks = read_tanks(&to, 2);
-        let room = (TURBINE_STEAM_TANK_MB - tank_amount(&to_tanks, TURBINE_STEAM, STEAM)).max(0);
+        let mut to_tanks = read_tanks(&to, count);
+        let room = (cap - tank_amount(&to_tanks, index, STEAM)).max(0);
         let moved = have.min(room);
         if moved <= 0 {
             continue;
@@ -1464,6 +1621,21 @@ fn status_text(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], tag: &
                 output,
             )
         }
+        STEAM_MACERATOR => {
+            let sm = steam_macerator_from(&data);
+            let input = slot_text(host, &entity, STEAM_MACERATOR_INPUT);
+            let output = slot_text(host, &entity, STEAM_MACERATOR_OUTPUT);
+            format!(
+                "gtceu steam macerator {at} steam={}/{} progress={}/{} mb/t={} input={} output={}",
+                sm.steam_mb,
+                STEAM_MACERATOR_TANK_MB,
+                sm.progress,
+                STEAM_MACERATOR_DURATION,
+                MACERATOR_EUT * STEAM_MACERATOR_CONVERSION,
+                input,
+                output,
+            )
+        }
         _ => format!("gtceu nothing{at}"),
     }
 }
@@ -1488,6 +1660,7 @@ fn take_output(
     let output_slot = match block_at(host, level, pos).as_deref() {
         Some(MACERATOR) => MACERATOR_OUTPUT,
         Some(MIXER) => MIXER_OUTPUT,
+        Some(STEAM_MACERATOR) => STEAM_MACERATOR_OUTPUT,
         _ => return nothing,
     };
     let Some(handler) = level.capability(host, &mod_api::ITEMS, pos, None) else {
@@ -1526,15 +1699,16 @@ fn fill_tank(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], amount: 
     let Some(name) = block_at(host, level, pos) else {
         return nothing;
     };
-    let (fluid, index, capacity) = match name.as_str() {
-        BOILER => (WATER, BOILER_WATER, WATER_TANK_MB),
-        TURBINE => (STEAM, TURBINE_STEAM, TURBINE_STEAM_TANK_MB),
+    let (fluid, index, capacity, count) = match name.as_str() {
+        BOILER => (WATER, BOILER_WATER, WATER_TANK_MB, 2),
+        TURBINE => (STEAM, TURBINE_STEAM, TURBINE_STEAM_TANK_MB, 2),
+        STEAM_MACERATOR => (STEAM, STEAM_MACERATOR_STEAM, STEAM_MACERATOR_TANK_MB, 1),
         _ => return nothing,
     };
     let Some(mut data) = entity_data(host, level, pos) else {
         return nothing;
     };
-    let mut tanks = read_tanks(&data, 2);
+    let mut tanks = read_tanks(&data, count);
     let room = (capacity - tank_amount(&tanks, index, fluid)).max(0);
     let moved = amount.max(0).min(room);
     if moved > 0 {

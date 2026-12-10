@@ -25,14 +25,15 @@ own `c:ores/iron` holds).
 | `assets/gtceu/blockstates/` | 5 (`iron_ore`, the four machines with 8 variants each) |
 | `assets/gtceu/models/block/` | 9 (idle + active for the boiler, turbine, macerator and mixer; 1 ore model) |
 | `assets/gtceu/models/item/` | 60 (32 tools + 8 ingredient forms + the 12 component/ore/machine models + 8 alloy forms) |
-| `assets/gtceu/items/` | 60 (26.3 item definitions, one per item) |
-| `assets/gtceu/textures/` | 153 (23 carried from the jar + 8 component bakes + 103 tool textures + the dust/ingot/mortar bakes and the mixer machine overlays; see [`SOURCE.md`](SOURCE.md)) |
-| `assets/gtceu/lang/` | 1 (`en_us.json`, 66 entries) |
-| `data/gtceu/sunrise/block/` | 5 |
-| `data/gtceu/sunrise/item/` | 55 (1 ore + 8 crafting components + 32 tools + 7 tool ingredients + 7 alloy items) |
-| `data/gtceu/loot_table/blocks/` | 5 (26.3 `"condition"` shape) |
-| `data/gtceu/recipe/` | 42 (the 4 machine recipes below + 32 tool recipes + 6 alloy recipes) |
+| `assets/gtceu/items/` | 63 (26.3 item definitions, one per item) |
+| `assets/gtceu/textures/` | 155 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes and the machine overlays; see [`SOURCE.md`](SOURCE.md)) |
+| `assets/gtceu/lang/` | 1 (`en_us.json`, 69 entries) |
+| `data/gtceu/sunrise/block/` | 6 |
+| `data/gtceu/sunrise/item/` | 57 (1 ore + 10 crafting components + 32 tools + 7 tool ingredients + 7 alloy items) |
+| `data/gtceu/loot_table/blocks/` | 6 (26.3 `"condition"` shape) |
+| `data/gtceu/recipe/` | 43 (the 5 machine recipes below + 32 tool recipes + 6 alloy recipes) |
 | `data/gtceu/tags/item/crafting_tools/` | 4 (`file`, `hammer`, `screwdriver`, `mortar`) |
+| `data/gtceu/tags/item/pistons.json` | 1 (the `#gtceu:pistons` tag GT's steam-macerator recipe uses) |
 | `data/minecraft/tags/block/mineable/` | 1 |
 | `data/c/tags/block/` | 2 |
 | `sunrise-mod.toml` | the manifest (`api = "0.2"`, `side = "both"`, `capabilities = ["registries"]`, `[native]` pin) |
@@ -40,8 +41,9 @@ own `c:ores/iron` holds).
 `tools/assemble_content.py` wrote the machine/ore content (it targeted the retired
 `content/` folder; the files now live at the package root) and copies the 23 carried
 files; `python3 tools/assemble_content.py --check` fails if the tree is not what the
-jar gives. `tools/assemble_tools.py` wrote the tool progression and
-`tools/assemble_alloy.py` the bronze alloying increment (both re-runnable).
+jar gives. `tools/assemble_tools.py` wrote the tool progression,
+`tools/assemble_alloy.py` the bronze alloying increment and `tools/assemble_steam.py`
+the steam-tier increment (all three re-runnable).
 
 ## Crafting recipes
 

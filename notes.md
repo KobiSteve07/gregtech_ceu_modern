@@ -88,14 +88,17 @@ energy/fluid hand-off.
 | `gtceu:lp_steam_solid_boiler` | one fuel item with a smelting burn time burns for **burnTime × 12** ticks; while burning it heats **+1 °C every 24 ticks** to **500**; from **100 °C** it makes `120 × temp / 500 / 2` mB every **10 ticks** (6 mB/t at the top), draining **1 mB of water** a step; it cools **−1 °C every 45 ticks** when idle; a full steam tank vents 4 buckets; a **dry** boiler that gets water back **explodes** (radius 2, block removed). Tanks: water 16,000 mB in, steam 16,000 mB out. Steam is pushed into adjacent fluid handlers on every side but the front and the down one. |
 | `gtceu:lv_steam_turbine` | **640 mB of steam → 4 mB of distilled water, 10 ticks, 32 EU/t** (320 EU an operation); a 16,000 mB tank and a 2,048 EU buffer; a full buffer holds the operation; it pushes **one amp (32 EU)** into an adjacent machine. |
 | `gtceu:lv_macerator` | one iron ore → **two crushed iron ore**, **2 EU/t for 400 ticks** (800 EU), a 2,048 EU buffer, one input and one output slot. |
+| `gtceu:lv_mixer` | the bronze increment's machine, GTM's `mixer/dust_bronze` recipe verbatim: **3 copper dust + 1 tin dust → 4 bronze dust** at **7 EU/t for 400 ticks** (`VA[ULV] = 7`), two input slots and one output, fed by turbine-transferred EU. |
+| `gtceu:lp_steam_macerator` | the steam increment's machine: the macerator's recipe table at **2 mB of steam a tick for 800 ticks** (the low-pressure `recipeModifier` doubles the 400-tick duration; 1,600 mB an operation), a **16-bucket (16,000 mB) input-only steam tank**, one input and one output slot. The boiler pushes steam into it like the turbine. |
 | `gtceu:iron_ore` | the one ore the slice carries; the recipe table also accepts vanilla `minecraft:iron_ore` (both are in `c:ores/iron` upstream). |
 | `gtceu:crushed_iron_ore` | the output item. |
 
-The three blocks carry their jar blockstates' rotations, their jar textures (idle and
+The machines carry their jar blockstates' rotations, their jar textures (idle and
 active overlays), GT's own names, loot tables and the `c:ores/iron` tag. The connections
 are **direct adjacency** (a machine against a machine): the boiler pushes steam into the
-turbine, the turbine pushes EU into the macerator — which is how GT behaves with no
-conduit, and this jar has no cable blockstate in the slice's reach.
+turbine and the steam macerator, the turbine pushes EU into the macerator and the mixer —
+which is how GT behaves with no conduit, and this jar has no cable blockstate in the
+slice's reach.
 
 **Out (gaps, stated as gaps)**
 
@@ -103,9 +106,10 @@ conduit, and this jar has no cable blockstate in the slice's reach.
   multiblocks (large boilers, the large turbine, EBF, distillation tower…), cables and
   pipes, covers, tools, circuits, the material system (dusts, ingots, plates, fluids),
   worldgen and ore veins, the recycler/rotor-decomposition recipes (`MaceratorLogic`),
-  the steam machines (`lp_steam_macerator`, extractor, furnace…), the LV/MV/HV tiers above
+  the rest of the steam machines (extractor, compressor, forge hammer, furnace, alloy
+  smelter, rock crusher, the LP/HP miners…), the LV/MV/HV tiers above
   the slice, the battery buffers, transformers.
-- **GUIs and screens** for all three machines: there is no `createUI` half here, so
+- **GUIs and screens** for the five machines: there is no `createUI` half here, so
   inserting is a right click and reading is `/gtceu status` (or the action bar). The
   machines keep their GT slot/tank shape so a later slice can add the screen.
 - **The boiler's ash output**: `SteamSolidBoilerMachine.afterWorking` drops ash/dark ash
@@ -162,15 +166,15 @@ section's table.
 
 | Hook | Version | What it did here |
 |---|---|---|
-| `block_entity` | 1 | a block entity for the three machines |
-| `block_entity_ticks` | 1 | all three tick on the server |
-| `block_entity_container` | 1 | the boiler's fuel slot, the macerator's input and output |
-| `block_entity_fluids` | 1 | the boiler's water + steam tanks, the turbine's steam + distilled water (API 54) |
-| `block_entity_energy` | 1 | the turbine's emitter and the macerator's receiver (API 142, `V[LV] × 64`) |
+| `block_entity` | 1 | a block entity for the five machines |
+| `block_entity_ticks` | 1 | all five tick on the server |
+| `block_entity_container` | 1 | the boiler's fuel slot, the macerator's input and output, the mixer's two inputs and output, the steam macerator's input and output |
+| `block_entity_fluids` | 1 | the boiler's water + steam tanks, the turbine's steam + distilled water, the steam macerator's 16,000 mB steam tank (API 54) |
+| `block_entity_energy` | 1 | the turbine's emitter and the macerator's and mixer's receivers (API 142, `V[LV] × 64`) |
 | `block_entity_tick` | 1/17 | one server tick of a machine |
-| `level_tick_post` | 1 | the boiler→turbine steam and turbine→macerator energy pushes, where both blocks are in the world |
+| `level_tick_post` | 1 | the boiler→turbine and boiler→steam-macerator steam pushes and the turbine→macerator/mixer energy pushes, where both blocks are in the world |
 | `place_block` | 1/14 | a placed machine faces the player, as `setPlacedBy` sets it, and its `recipe_logic_status` starts `idle` |
-| `right_click_block` | 1/21 | insert fuel or ore, or read the machine |
+| `right_click_block` | 1/21 | insert fuel, ore or dust, or read the machine |
 | `register_commands` / `perform_command` | 1/8 | `/gtceu status\|take\|fill` |
 | `content_root` (raw target) | — | the embedded `.hmod` is written out and appended to the dev list (AE2 pattern) |
 

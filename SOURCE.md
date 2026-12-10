@@ -140,9 +140,10 @@ masks are baked from the same jar material sets the tools use — and writes:
     grid yielded 3 bronze dust in the result slot.
   - **Alloy smelter** (not carried): GTM's `MachineRecipeLoader.alloySmelterList` also
     alloys 3 Cu + 1 Sn → 4 bronze at 200 ticks, 16 EU/t, in ingot/dust input variants.
-    The alloy smelter machine is not in this slice. Note the wiki's "steam alloy smelter"
-    describes 1.20.1-era GTM: 7.0.2's steam tier is boilers, steam macerator, steam miner
-    and the steam turbine only.
+    The alloy smelter machine is not in this slice yet; it is first in line for the
+    steam increment after the macerator, and GTM 7.0.2 does carry a steam variant
+    (`registerSimpleSteamMachines("alloy_smelter", ...)` — the wiki's "steam alloy
+    smelter" is accurate for 7.0.2 after all).
   - **Smelt** (`smelt_bronze_dust_to_ingot.json`): a vanilla `minecraft:smelting` recipe,
     bronze dust → bronze ingot, 200 ticks, 0 XP.
 - **The new items** are `copper_ingot`, `tin_ingot`, `copper_dust`, `tin_dust`,
@@ -157,6 +158,34 @@ masks are baked from the same jar material sets the tools use — and writes:
   shaped-craft semantics consume the mortar, as observed in game. The `crafting_tools`
   tags are this port's data-file emulation of GT's runtime tool-class tags (see the
   recipe section above), as they always were.
+
+## The steam-tier increment — the LP steam macerator (`tools/assemble_steam.py`)
+
+GTM's first workable steam machine, `gtceu:lp_steam_macerator`
+(`GTMachines.STEAM_MACERATOR`, `SimpleSteamMachine::new`, lang "Low Pressure Steam
+Macerator" from the jar):
+
+- **Recipe**: GTM's `steam_macerator_bronze` (`MetaTileEntityLoader`): `DXD / XMX / PXP`
+  with `M` = the bronze hull, `X` = 4 bronze small fluid pipes, `P` = 2 pistons
+  (`CustomTags.PISTONS`, a GT "added vanilla" tag the port emulates as `#gtceu:pistons`
+  over `minecraft:piston` + `minecraft:sticky_piston`), `D` = 2 diamonds.
+- **Mechanics** (`SimpleSteamMachine` / `SteamEnergyRecipeHandler`): the machine runs
+  `MACERATOR_RECIPES` like its electric cousin, so no new recipe table; its internal
+  steam tank is 16 buckets (`createSteamTank`), `IO.IN`; one EU of the recipe's `EUt`
+  turns into 1 mB of steam at low pressure (`getConversionRate`), and the low-pressure
+  variant doubles every duration (`recipeModifier`) — so the port's 2 EU / 400-tick ore
+  recipe runs 800 ticks burning 2 mB a tick, 1,600 mB an operation. The machine also
+  refuses recipes above LV tier (not carried: the slice's one recipe is LV) and vents
+  after working (not carried: cosmetic).
+- **Steam supply**: the boiler's post-level-tick push now targets the macerator as well
+  as the turbine (`push_steam`), and `/gtceu fill` fills its tank.
+- **Textures**: the small fluid pipe from the jar's `block/pipe/pipe_small_in.png`,
+  tinted with GT bronze `0xffc370` by `src * c >> 8` — the same bake as the normal pipe.
+  GT carries no hull item texture (the hull blocks render through a tiered overlay), so
+  the bronze hull item is a cube of the jar's real bronze casing texture,
+  `machine_casing_bronze_plated_bricks.png`, an emulation recorded here. The machine's
+  own block model reuses the electric macerator's cube (steam-hull model not carried, as
+  with the other machines).
 
 ## Written by `tools/assemble_content.py`
 

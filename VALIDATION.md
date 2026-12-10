@@ -235,9 +235,12 @@ Follow-up to section 9, after checking the GTM wiki's Steam/Bronze page against 
   `MIXER_EUT` corrected and the tests updated (`cargo test` → 35 passed).
 - **Source facts recorded**: GTM 7.0.2 alloys bronze in three places — the shapeless
   crafting recipe (3 dust), the mixer (4 dust, 400 t, 7 EU/t) and the alloy smelter
-  (4, 200 t, 16 EU/t, ingot/dust variants). The wiki's "steam alloy smelter" is
-  1.20.1-era: 7.0.2's steam tier is solid/liquid/solar boilers, steam macerator, steam
-  miner and steam turbine only.
+  (4, 200 t, 16 EU/t, ingot/dust variants). *(Correction, 2026-12-10: an earlier note
+  here claimed the wiki's "steam alloy smelter" was 1.20.1-era and that 7.0.2's steam
+  tier was boilers/macerator/miner/turbine only. That was a truncated-grep error —
+  7.0.2 does register a steam alloy smelter (`GTMachines.registerSimpleSteamMachines`
+  covers extractor, macerator, compressor, forge hammer, furnace, alloy smelter, rock
+  crusher and the LP/HP miners). The wiki is accurate for 7.0.2 after all.)*
 - **Operational lessons**: the launcher did **not** rebuild the smod on `play` this run —
   the installed `gtceu.smod` was stale (41 recipes). Rebuild with `cargo sunrise-mod
   build` (`target/sunrise-mod/gtceu.smod`) and copy over
@@ -246,3 +249,43 @@ Follow-up to section 9, after checking the GTM wiki's Steam/Bronze page against 
   (`gamerule keepInventory true`, respawn via the on-screen button, tight scripted click
   pass). And in creative mode `open-inventory` opens the tabbed creative screen, whose
   slot 200 is not the crafting result — run GUI craft tests in survival.
+
+## 11. The steam-tier increment on Sunrise (2026-12-10)
+
+The LP steam macerator (`gtceu:lp_steam_macerator`), GTM's first workable steam machine,
+verified in game against the boiler chain at 9,68,0 (boiler) / 9,69,0 (macerator):
+
+- **Steam supply**: a fresh boiler (water 16,000, coal, lit) heated to 100 °C and began
+  pushing steam into the macerator's tank through `push_steam` — the tank filled
+  0 → 16,000 across a game restart (the state persists in NBT), with the boiler keeping
+  its own surplus once the macerator was full.
+- **Operation**: right-click inserted 3 iron ores (`input=gtceu:iron_ore:3`), the
+  blockstate flipped `idle` → `working`, and the machine ran at 2 mB of steam a tick for
+  the doubled 800-tick duration. The steam arithmetic came out exact: 16,000 − 1,600
+  (operation one) − 988 (494 ticks of operation two) = 13,412, the tank reading at the
+  check. `/gtceu take` pulled the output — `crushed_iron_ore ×4` once two operations had
+  finished (1 ore → 2 crushed ore each), the output slot clearing and the next operation
+  starting on its own.
+- **Crafting**: the recipe is GTM's `steam_macerator_bronze` (`DXD/XMX/PXP`, pistons via
+  the port's `#gtceu:pistons` tag); 43 recipes load with no startup refusal.
+
+Operational lessons from this pass:
+
+- **A new machine must be added to every machine list.** The increment's first live run
+  silently did nothing on right-click: `is_machine` still listed only the four original
+  machines, so `right_click_block` returned `Flow::Continue` — and the vanilla fallback
+  then *placed the held iron ore against the machine* (a stray `gtceu:iron_ore` block at
+  9,70,0) whose body blocked the click ray for every later attempt. Grep for the machine
+  constants (`MACERATOR |`, `MIXER)`) whenever a machine is added; the lists are
+  `is_machine`, the tick dispatch, `push_steam`, `status_text`, `fill_tank` and
+  `take_output` (the turbine's EU push must *not* take a steam machine).
+- **A dry boiler that gets water explodes.** The old chain died mid-verification: the
+  previous session left the boiler burning and dry, and refilling it tripped the
+  `dry && drained` explosion rule (water meeting a superheated dry boiler — faithful to
+  GT) on the next steam step. `EXPLOSION_POWER = 2.0` took the boiler, the crafting
+  table, the turbine and the mixer with no crater log — `explode()` is silent. Fill
+  boilers before lighting them, or let them cool first.
+- **Trust `block`, not the interact error, after a restart.** A `setblock` right after a
+  fresh launch can report success while the client's view still shows the old block; the
+  interact raycast kept seeing the removed ore for a minute while `block` said air. Query
+  the block before believing an interact error.

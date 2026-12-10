@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "D": "minecraft:diamond",
+    "X": "gtceu:bronze_pipe_small_fluid",
+    "P": "#gtceu:pistons",
+    "M": "gtceu:bronze_hull"
+  },
+  "pattern": [
+    "DXD",
+    "XMX",
+    "PXP"
+  ],
+  "result": {
+    "id": "gtceu:lp_steam_macerator"
+  }
+}

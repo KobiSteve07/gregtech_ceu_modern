@@ -64,5 +64,8 @@
   "item.gtceu.copper_dust": "Copper Dust",
   "item.gtceu.tin_dust": "Tin Dust",
   "item.gtceu.bronze_dust": "Bronze Dust",
-  "block.gtceu.lv_mixer": "Basic Mixer"
+  "block.gtceu.lv_mixer": "Basic Mixer",
+  "block.gtceu.lp_steam_macerator": "Low Pressure Steam Macerator",
+  "item.gtceu.bronze_pipe_small_fluid": "Small Bronze Fluid Pipe",
+  "item.gtceu.bronze_hull": "Bronze Machine Hull"
 }
