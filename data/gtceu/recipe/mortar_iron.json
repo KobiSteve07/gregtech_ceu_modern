@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "I": "gtceu:iron_ingot",
+    "S": "minecraft:stone"
+  },
+  "pattern": [
+    " I ",
+    "SIS",
+    "SSS"
+  ],
+  "result": {
+    "id": "gtceu:iron_mortar"
+  }
+}

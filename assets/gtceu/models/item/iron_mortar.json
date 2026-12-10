@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "gtceu:item/tools/mortar_base",
+    "layer1": "gtceu:item/tools/mortar_iron",
+    "layer2": "gtceu:item/tools/mortar_overlay_iron"
+  }
+}

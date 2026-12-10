@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 200,
+  "experience": 0.0,
+  "ingredient": "gtceu:bronze_dust",
+  "result": {
+    "id": "gtceu:bronze_ingot"
+  }
+}

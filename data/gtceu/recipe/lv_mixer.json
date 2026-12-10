@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "G": "minecraft:glass",
+    "R": "gtceu:tin_rotor",
+    "E": "gtceu:lv_electric_motor",
+    "C": "gtceu:basic_electronic_circuit",
+    "M": "gtceu:lv_machine_hull"
+  },
+  "pattern": [
+    "GRG",
+    "GEG",
+    "CMC"
+  ],
+  "result": {
+    "id": "gtceu:lv_mixer"
+  }
+}

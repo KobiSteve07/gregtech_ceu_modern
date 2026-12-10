@@ -56,5 +56,13 @@
   "item.gtceu.bronze_screwdriver": "Bronze Screwdriver",
   "item.gtceu.iron_screwdriver": "Iron Screwdriver",
   "item.gtceu.bronze_wire_cutter": "Bronze Wire Cutter",
-  "item.gtceu.iron_wire_cutter": "Iron Wire Cutter"
+  "item.gtceu.iron_wire_cutter": "Iron Wire Cutter",
+  "item.gtceu.bronze_mortar": "Bronze Mortar",
+  "item.gtceu.iron_mortar": "Iron Mortar",
+  "item.gtceu.copper_ingot": "Copper Ingot",
+  "item.gtceu.tin_ingot": "Tin Ingot",
+  "item.gtceu.copper_dust": "Copper Dust",
+  "item.gtceu.tin_dust": "Tin Dust",
+  "item.gtceu.bronze_dust": "Bronze Dust",
+  "block.gtceu.lv_mixer": "Basic Mixer"
 }

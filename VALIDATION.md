@@ -186,3 +186,34 @@ Sunrise port, build `814d486` (SDK `dev-2026-12-02-814d486`), world "Gtceu Test"
   no tint; fixed by baking per-material copies (`tint_png`) and re-verified.
 - **Gates**: `cargo sunrise-mod check` passes; the package installs as
   `native-814d486-7e4b6dcf3048`.
+
+## 9. The bronze alloying increment on Sunrise (2026-12-10)
+
+The alloy chain (dusts, mortars, `lv_mixer`, `tools/assemble_alloy.py`) on the Sunrise
+port, build `814d486` (SDK `dev-2026-12-02-814d486`), world "Gtceu Test" (creative),
+driven through `sunrise-ctl`:
+
+- **Load**: the mod loads with **zero refusals** — the alloy items, the recipes and the
+  `crafting_tools/mortar` tag all register (1718 items, 41 recipes, 4 item tags).
+- **Runtime tests**: `cargo test` → **35 passed, 0 failed** (up from 29; the new
+  `the_mixer_*` family — `finishes_a_bronze_operation_when_fed`,
+  `spends_eight_eu_a_tick`, `does_not_start_without_energy`, `does_nothing_without_a_recipe`,
+  `clamps_like_the_macerator`).
+- **Grind**: the `"X"/"m"` recipe matched at the crafting table — the
+  `#gtceu:crafting_tools/mortar` tag ingredient matched the bronze mortar and gave copper
+  dust (ingot + mortar → dust in the 2×2 grid).
+- **Mix**: the `lv_mixer` placed above the turbine took **3 copper dust + 1 tin dust** on
+  right-click, flipped to `recipe_logic_status=working`, and after 400 ticks held
+  **`gtceu:bronze_dust:4`** — driven by EU the turbine transferred from its steam (the
+  mixer's energy rose 0→2048 while the turbine's steam fell 16000→13440). `/gtceu take`
+  emptied the output slot.
+- **Known engine issues** (not mod bugs; worked around): `/give` and `/gtceu take` report
+  success but **silently drop the stack** for some mod-content items (no item event,
+  nothing enters the inventory, no drop entity) — `/item replace entity ... with <id>` is
+  the reliable surgical tool. The `sunrise-ctl` `place`/`open` subcommands and the furnace
+  UI do not work headless; `/setblock` + the `/gtceu` commands stand in.
+- **Open fidelity item**: whether GTM's grind consumes the mortar is unconfirmed — the
+  `v7.0.2-1.21.1` tree registers its recipes in Java (zero recipe JSONs), so it needs the
+  jar. Vanilla shaped-craft semantics consume it.
+- **Gates**: `cargo sunrise-mod check`/`build` pass; the package installs and the world
+  joins with `--offscreen` (the locked-session frame-loop fix — see the handoff notes).

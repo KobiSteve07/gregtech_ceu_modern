@@ -17,3 +17,8 @@ publish = false
 # launcher builds against its own copy of the same build). Any other registry dependency must be
 # pinned with `sunrise-launcher native-lock .` before building.
 sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
+
+# Line-number tables in the release .so so a hung server thread's frames can
+# be resolved in a gdb backtrace (the freeze hunt); minimal size/speed cost.
+[profile.release]
+debug = "line-tables-only"

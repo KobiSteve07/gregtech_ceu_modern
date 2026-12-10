@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "X": "gtceu:copper_ingot",
+    "m": "#gtceu:crafting_tools/mortar"
+  },
+  "pattern": [
+    "X",
+    "m"
+  ],
+  "result": {
+    "id": "gtceu:copper_dust"
+  }
+}

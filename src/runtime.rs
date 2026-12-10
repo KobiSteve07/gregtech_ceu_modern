@@ -81,6 +81,26 @@ pub const MACERATOR_DURATION: u32 = 400;
 /// ... and its guaranteed output: one ore block gives two crushed ore.
 pub const MACERATOR_CRUSHED: u32 = 2;
 
+/// The LV mixer's energy buffer: the same `V[tier] * 64` as the macerator's.
+pub const MIXER_CAPACITY: i32 = 2_048;
+/// `MixerRecipes`' bronze recipe: EU a tick — `VA[ULV]`, the recipe's voltage.
+/// (There is no ULV mixer: `registerSimpleMachines` runs on `ELECTRIC_TIERS`,
+/// which starts at LV, so the recipe's 8 EU run on an LV machine.)
+pub const MIXER_EUT: i32 = 8;
+/// ... its duration, in ticks.
+pub const MIXER_DURATION: u32 = 400;
+/// ... its inputs: three copper dust ...
+pub const MIXER_COPPER_DUST: u32 = 3;
+/// ... and one tin dust ...
+pub const MIXER_TIN_DUST: u32 = 1;
+/// ... for four bronze dust.
+pub const MIXER_BRONZE_DUST: u32 = 4;
+
+/// The dust items the bronze recipe reads and writes.
+pub const COPPER_DUST_ITEM: &str = "gtceu:copper_dust";
+pub const TIN_DUST_ITEM: &str = "gtceu:tin_dust";
+pub const BRONZE_DUST_ITEM: &str = "gtceu:bronze_dust";
+
 /// The one ore this slice carries, as the block the jar registers.
 pub const IRON_ORE: &str = "gtceu:iron_ore";
 /// The vanilla block of the same ore: `c:ores/iron` holds both upstream.
@@ -392,7 +412,7 @@ impl Turbine {
     }
 }
 
-/// What one [`Macerator::tick`] did.
+/// What one [`Macerator::tick`] (or [`Mixer::tick`]) did.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum MaceratorStep {
     /// No recipe, or no energy: nothing moved.
@@ -483,6 +503,86 @@ impl Macerator {
     }
 }
 
+/// The LV mixer's saved state: the same two fields as the macerator's, on the
+/// bronze recipe's own voltage and duration.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Mixer {
+    /// Energy in the buffer, 0 to [`MIXER_CAPACITY`].
+    pub energy: i32,
+    /// Ticks of the running operation done; 0 when idle.
+    pub progress: u32,
+}
+
+impl Mixer {
+    /// A freshly placed mixer: empty.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "tested pure API; the glue moves energy through the engine's own handlers"
+        )
+    )]
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// One server tick, with whether the input slots hold a recipe's inputs.
+    pub fn tick(&mut self, has_recipe: bool) -> MaceratorStep {
+        if !has_recipe {
+            // No inputs that match: the operation is gone, not merely waiting.
+            self.progress = 0;
+            return MaceratorStep::Idle;
+        }
+        if self.energy < MIXER_EUT {
+            return MaceratorStep::Idle;
+        }
+        self.energy -= MIXER_EUT;
+        self.progress += 1;
+        if self.progress >= MIXER_DURATION {
+            self.progress = 0;
+            return MaceratorStep::Finished;
+        }
+        MaceratorStep::Working
+    }
+
+    /// Put up to `amount` of energy in; what did not fit.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "tested pure API; the glue moves energy through the engine's own handlers"
+        )
+    )]
+    pub fn add_energy(&mut self, amount: i32) -> i32 {
+        let room = self.energy_room();
+        let taken = amount.max(0).min(room);
+        self.energy += taken;
+        amount.max(0) - taken
+    }
+
+    /// Free room in the buffer.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "tested pure API; the glue moves energy through the engine's own handlers"
+        )
+    )]
+    #[must_use]
+    pub fn energy_room(&self) -> i32 {
+        (MIXER_CAPACITY - self.energy).max(0)
+    }
+
+    /// Bring saved fields into range.
+    #[must_use]
+    pub fn clamped(mut self) -> Self {
+        self.energy = self.energy.clamp(0, MIXER_CAPACITY);
+        self.progress = self.progress.min(MIXER_DURATION);
+        self
+    }
+}
+
 /// The small boiler's burn for a fuel with this vanilla smelting time.
 #[must_use]
 pub fn burn_ticks_for(smelting_ticks: u32) -> u32 {
@@ -504,6 +604,19 @@ pub fn macerator_output(input: &str) -> Option<&'static str> {
     match input {
         IRON_ORE | VANILLA_IRON_ORE => Some(CRUSHED_IRON_ORE),
         _ => None,
+    }
+}
+
+/// The mixer's output for a pair of dust counts, from the recipe table this
+/// slice carries: the bronze recipe — `MixerRecipes`' `bronze`, three copper
+/// dust and one tin dust for four bronze dust — and nothing else. Counts past
+/// the recipe's are fine; the operation spends only what it needs.
+#[must_use]
+pub fn mixer_output(copper_dust: u32, tin_dust: u32) -> Option<&'static str> {
+    if copper_dust >= MIXER_COPPER_DUST && tin_dust >= MIXER_TIN_DUST {
+        Some(BRONZE_DUST_ITEM)
+    } else {
+        None
     }
 }
 
@@ -973,5 +1086,82 @@ mod tests {
         assert_eq!(turbine.energy, TURBINE_CAPACITY);
         assert_eq!(turbine.water_mb, 0);
         assert_eq!(turbine.progress, TURBINE_DURATION + 1);
+    }
+
+    #[test]
+    fn the_mixer_spends_eight_eu_a_tick() {
+        let mut mixer = Mixer {
+            energy: 100,
+            ..Mixer::new()
+        };
+        assert_eq!(mixer.tick(true), MaceratorStep::Working);
+        assert_eq!(mixer.energy, 92);
+        assert_eq!(mixer.progress, 1);
+    }
+
+    #[test]
+    fn the_mixer_finishes_a_bronze_operation_when_fed() {
+        // 8 EU a tick for 400 ticks is 3,200 EU — more than the buffer holds,
+        // so the operation only finishes while the turbine keeps feeding it,
+        // as the push queue does in game.
+        let mut mixer = Mixer::new();
+        let mut finished = false;
+        for _ in 0..MIXER_DURATION {
+            if mixer.energy < MIXER_EUT {
+                mixer.add_energy(TURBINE_MAX_TRANSFER);
+            }
+            finished |= mixer.tick(true) == MaceratorStep::Finished;
+        }
+        assert!(finished);
+        assert_eq!(mixer.progress, 0);
+        assert!(mixer.energy >= 0);
+    }
+
+    #[test]
+    fn the_mixer_does_not_start_without_energy() {
+        let mut mixer = Mixer {
+            energy: MIXER_EUT - 1,
+            ..Mixer::new()
+        };
+        for _ in 0..100 {
+            assert_eq!(mixer.tick(true), MaceratorStep::Idle);
+        }
+        assert_eq!(mixer.progress, 0);
+        assert_eq!(mixer.energy, 7);
+    }
+
+    #[test]
+    fn the_mixer_does_nothing_without_a_recipe() {
+        let mut mixer = Mixer {
+            energy: MIXER_CAPACITY,
+            progress: 7,
+        };
+        assert_eq!(mixer.tick(false), MaceratorStep::Idle);
+        assert_eq!(mixer.progress, 0, "no recipe resets the operation");
+        assert_eq!(mixer.energy, MIXER_CAPACITY);
+    }
+
+    #[test]
+    fn the_bronze_recipe_takes_three_copper_and_one_tin() {
+        assert_eq!(mixer_output(3, 1), Some(BRONZE_DUST_ITEM));
+        // past the recipe's amounts is fine; short of either is not
+        assert_eq!(mixer_output(7, 5), Some(BRONZE_DUST_ITEM));
+        assert_eq!(mixer_output(2, 1), None);
+        assert_eq!(mixer_output(3, 0), None);
+        assert_eq!(mixer_output(0, 0), None);
+        assert_eq!(MIXER_BRONZE_DUST, 4);
+        assert_eq!(MIXER_EUT, 8);
+        assert_eq!(MIXER_DURATION, 400);
+    }
+
+    #[test]
+    fn the_mixer_clamps_like_the_macerator() {
+        let mixer = Mixer {
+            energy: -5,
+            progress: 9_999,
+        }
+        .clamped();
+        assert_eq!(mixer.energy, 0);
+        assert_eq!(mixer.progress, MIXER_DURATION);
     }
 }

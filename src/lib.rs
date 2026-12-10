@@ -40,15 +40,18 @@ use mod_api::{
 };
 
 use crate::runtime::{
-    Boiler, MACERATOR_CAPACITY, MACERATOR_CRUSHED, MACERATOR_DURATION, MACERATOR_EUT,
-    MAX_TEMPERATURE, Macerator, MaceratorStep, STEAM_TANK_MB, TURBINE_CAPACITY, TURBINE_DURATION,
-    TURBINE_MAX_TRANSFER, TURBINE_OUTPUT_TANK_MB, TURBINE_STEAM_TANK_MB, Turbine, WATER_TANK_MB,
-    burn_ticks_for, macerator_output,
+    Boiler, BRONZE_DUST_ITEM, COPPER_DUST_ITEM, MACERATOR_CAPACITY, MACERATOR_CRUSHED,
+    MACERATOR_DURATION, MACERATOR_EUT, MAX_TEMPERATURE, MIXER_BRONZE_DUST, MIXER_CAPACITY,
+    MIXER_COPPER_DUST, MIXER_DURATION, MIXER_EUT, MIXER_TIN_DUST, Macerator, MaceratorStep, Mixer,
+    STEAM_TANK_MB, TURBINE_CAPACITY, TURBINE_DURATION, TURBINE_MAX_TRANSFER,
+    TURBINE_OUTPUT_TANK_MB, TURBINE_STEAM_TANK_MB, TIN_DUST_ITEM, Turbine, WATER_TANK_MB,
+    burn_ticks_for, macerator_output, mixer_output,
 };
 
 const BOILER: &str = "gtceu:lp_steam_solid_boiler";
 const TURBINE: &str = "gtceu:lv_steam_turbine";
 const MACERATOR: &str = "gtceu:lv_macerator";
+const MIXER: &str = "gtceu:lv_mixer";
 const STEAM: &str = "gtceu:steam";
 const DISTILLED_WATER: &str = "gtceu:distilled_water";
 const WATER: &str = "minecraft:water";
@@ -80,6 +83,11 @@ const TURBINE_WATER: usize = 1;
 const BOILER_FUEL: usize = 0;
 const MACERATOR_INPUT: usize = 0;
 const MACERATOR_OUTPUT: usize = 1;
+// The mixer's two input slots and its output: GT's mixer reads its recipe's
+// inputs from any of its item slots, so the pair is matched across both.
+const MIXER_INPUT_A: usize = 0;
+const MIXER_INPUT_B: usize = 1;
+const MIXER_OUTPUT: usize = 2;
 
 fn read_int(nbt: &Compound, key: &str) -> i32 {
     match nbt.get(&key.into()) {
@@ -205,7 +213,7 @@ fn merge_data(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], data: C
 }
 
 fn is_machine(block: &str) -> bool {
-    matches!(block, BOILER | TURBINE | MACERATOR)
+    matches!(block, BOILER | TURBINE | MACERATOR | MIXER)
 }
 
 // ---------------------------------------------------------------------------
@@ -233,18 +241,25 @@ impl Hooks for Mod {
             .block_entity_type("lv_macerator")
             .blocks(&[MACERATOR])
             .build();
+        let mixer = r
+            .block_entity_type("lv_mixer")
+            .blocks(&[MIXER])
+            .build();
 
         let _ = r.block_entity_part(&boiler, MachinePart);
         let _ = r.block_entity_part(&turbine, MachinePart);
         let _ = r.block_entity_part(&macerator, MachinePart);
+        let _ = r.block_entity_part(&mixer, MachinePart);
 
         let boiler_block = r.block_key(BOILER);
         let turbine_block = r.block_key(TURBINE);
         let macerator_block = r.block_key(MACERATOR);
+        let mixer_block = r.block_key(MIXER);
         let all = |count: usize| -> Vec<usize> { (0..count).collect() };
 
         // `native_block_entity_container`: the boiler's fuel slot, the
-        // macerator's input and output. The turbine holds no items.
+        // macerator's input and output, the mixer's two inputs and output.
+        // The turbine holds no items.
         r.block_container(
             &boiler_block,
             ModContainer {
@@ -263,6 +278,17 @@ impl Hooks for Mod {
                 faces: std::array::from_fn(|_| all(2)),
                 inputs: vec![MACERATOR_INPUT],
                 outputs: vec![MACERATOR_OUTPUT],
+                insert_rules: vec![],
+                menu: None,
+            },
+        );
+        r.block_container(
+            &mixer_block,
+            ModContainer {
+                slots: 3,
+                faces: std::array::from_fn(|_| all(3)),
+                inputs: vec![MIXER_INPUT_A, MIXER_INPUT_B],
+                outputs: vec![MIXER_OUTPUT],
                 insert_rules: vec![],
                 menu: None,
             },
@@ -299,6 +325,16 @@ impl Hooks for Mod {
             &macerator_block,
             ModEnergyBuffer {
                 capacity: MACERATOR_CAPACITY,
+                max_insert: TURBINE_MAX_TRANSFER,
+                max_extract: 0,
+                insert_faces: [true; 6],
+                extract_faces: [false; 6],
+            },
+        );
+        r.block_energy(
+            &mixer_block,
+            ModEnergyBuffer {
+                capacity: MIXER_CAPACITY,
                 max_insert: TURBINE_MAX_TRANSFER,
                 max_extract: 0,
                 insert_faces: [true; 6],
@@ -504,6 +540,46 @@ impl Hooks for Mod {
                     );
                 }
             }
+            MIXER => {
+                let id = item_id(host, held.item());
+                if id != COPPER_DUST_ITEM && id != TIN_DUST_ITEM {
+                    say(
+                        host,
+                        player,
+                        format!("{id} is not a mixer input in this slice"),
+                    );
+                    return Flow::Cancel;
+                }
+                // The first input slot that takes it, else the second: GT's
+                // mixer sorts its inputs across its slots by content.
+                let mut moved = insert(
+                    host,
+                    level,
+                    pos,
+                    MIXER_INPUT_A,
+                    player,
+                    event.click.hand,
+                    &held,
+                );
+                if moved == 0 {
+                    moved = insert(
+                        host,
+                        level,
+                        pos,
+                        MIXER_INPUT_B,
+                        player,
+                        event.click.hand,
+                        &held,
+                    );
+                }
+                if moved > 0 {
+                    say(
+                        host,
+                        player,
+                        format!("Inserted {id} x{moved} into the {name}"),
+                    );
+                }
+            }
             _ => {
                 let line = status_text(host, level, pos, "");
                 say(host, player, line);
@@ -663,6 +739,7 @@ impl BlockEntityPart for MachinePart {
             Some(BOILER) => tick_boiler(&mut event.subject),
             Some(TURBINE) => tick_turbine(&mut event.subject),
             Some(MACERATOR) => tick_macerator(&mut event.subject),
+            Some(MIXER) => tick_mixer(&mut event.subject),
             _ => {}
         }
     }
@@ -974,6 +1051,162 @@ fn finish_maceration(
 }
 
 // ---------------------------------------------------------------------------
+// The LV mixer
+// ---------------------------------------------------------------------------
+
+fn mixer_from(nbt: &Compound) -> Mixer {
+    Mixer {
+        energy: read_int(nbt, KEY_ENERGY),
+        progress: read_int(nbt, KEY_PROGRESS).max(0) as u32,
+    }
+    .clamped()
+}
+
+fn store_mixer(scope: &mut mod_api::BlockEntityScope<'_>, mixer: &Mixer) {
+    let _ = scope.with_view(|mut view| {
+        set_int(&mut view, KEY_ENERGY, mixer.energy);
+        set_int(&mut view, KEY_PROGRESS, mixer.progress as i32);
+    });
+}
+
+/// The mixer's recipe for a pair of dust counts: the bronze recipe runs when
+/// the two input slots hold at least three copper and one tin dust between
+/// them, and the output slot has room for the four bronze dust it makes.
+fn mixer_result(
+    host: &dyn mod_api::Host,
+    copper_dust: u32,
+    tin_dust: u32,
+    output: Option<&ItemStack>,
+) -> Option<ItemKey> {
+    mixer_output(copper_dust, tin_dust)?;
+    let result_key = host.item_key(&Identifier::parse_namespaced(BRONZE_DUST_ITEM)?)?;
+    let limit = host.max_stack_size(result_key).unwrap_or(64);
+    let fits = match output {
+        None => true,
+        Some(out) => {
+            item_id(host, out.item()) == BRONZE_DUST_ITEM
+                && out.count() + MIXER_BRONZE_DUST <= limit
+        }
+    };
+    fits.then_some(result_key)
+}
+
+/// How much copper and tin dust the two input slots hold between them, in
+/// any arrangement — GT's mixer matches its recipe's inputs by content, not
+/// by slot.
+fn dust_counts(
+    host: &dyn mod_api::Host,
+    slot_a: Option<&ItemStack>,
+    slot_b: Option<&ItemStack>,
+) -> (u32, u32) {
+    let mut copper = 0;
+    let mut tin = 0;
+    for stack in [slot_a, slot_b].into_iter().flatten() {
+        match item_id(host, stack.item()).as_str() {
+            COPPER_DUST_ITEM => copper += stack.count(),
+            TIN_DUST_ITEM => tin += stack.count(),
+            _ => {}
+        }
+    }
+    (copper, tin)
+}
+
+/// One tick of the mixer: spend 8 EU a tick for 400 ticks — the bronze
+/// recipe's `VA[ULV]` — then four bronze dust out of three copper and one
+/// tin dust in.
+fn tick_mixer(scope: &mut mod_api::BlockEntityScope<'_>) {
+    let Some((slot_a, slot_b, output, mut mixer, pos, level, active)) = scope.with_view(|view| {
+        (
+            view.item_slot(MIXER_INPUT_A as u32)
+                .and_then(|slot| slot.to_owned()),
+            view.item_slot(MIXER_INPUT_B as u32)
+                .and_then(|slot| slot.to_owned()),
+            view.item_slot(MIXER_OUTPUT as u32)
+                .and_then(|slot| slot.to_owned()),
+            mixer_from(view.nbt()),
+            view.position(),
+            view.level(),
+            read_active(view.nbt()),
+        )
+    }) else {
+        return;
+    };
+    // A halted mixer does nothing and shows idle, as GT's `setActive(false)`.
+    if !active {
+        switch_status(scope.host(), level, pos, false);
+        return;
+    }
+    let result = {
+        let host = scope.host();
+        let (copper, tin) = dust_counts(host, slot_a.as_ref(), slot_b.as_ref());
+        mixer_result(host, copper, tin, output.as_ref())
+    };
+    let step = mixer.tick(result.is_some());
+    if step == MaceratorStep::Finished {
+        if let Some(result) = result {
+            finish_mixing(scope, slot_a, slot_b, output, result);
+        }
+    }
+    store_mixer(scope, &mixer);
+    switch_status(scope.host(), level, pos, mixer.progress > 0);
+}
+
+/// Spend the recipe's three copper and one tin dust from whichever input
+/// slot holds them, and put the four bronze dust in the output.
+fn finish_mixing(
+    scope: &mut mod_api::BlockEntityScope<'_>,
+    slot_a: Option<ItemStack>,
+    slot_b: Option<ItemStack>,
+    output: Option<ItemStack>,
+    result: ItemKey,
+) {
+    let limit = {
+        let host = scope.host();
+        host.max_stack_size(result).unwrap_or(64)
+    };
+    let merged = match output {
+        Some(mut stack) => {
+            let count = stack.count().saturating_add(MIXER_BRONZE_DUST).min(limit);
+            let _ = stack.set_count(count);
+            Some(stack)
+        }
+        None => ItemStack::new(result, MIXER_BRONZE_DUST.min(limit)),
+    };
+    // Spend from whichever slot holds the dust, GT's mixer matching its
+    // inputs by content rather than slot; the host borrow ends here so the
+    // slot writes below can take the scope mutably.
+    let (next_a, next_b) = {
+        let host = scope.host();
+        let mut copper_left = MIXER_COPPER_DUST;
+        let mut tin_left = MIXER_TIN_DUST;
+        let mut spend = |stack: Option<ItemStack>| -> Option<ItemStack> {
+            let mut stack = stack?;
+            let id = item_id(host, stack.item());
+            let take = match id.as_str() {
+                COPPER_DUST_ITEM => copper_left.min(stack.count()),
+                TIN_DUST_ITEM => tin_left.min(stack.count()),
+                _ => 0,
+            };
+            if id == COPPER_DUST_ITEM {
+                copper_left -= take;
+            } else if id == TIN_DUST_ITEM {
+                tin_left -= take;
+            }
+            let left = stack.count().saturating_sub(take);
+            ItemStack::new(stack.item(), left)
+        };
+        (spend(slot_a), spend(slot_b))
+    };
+    let _ = scope.with_view(|mut view| {
+        let _ = view.set_item_slot(MIXER_OUTPUT as u32, merged);
+        // Unconditional, as the macerator's: a spent slot must clear, not
+        // linger as a zero-count phantom.
+        let _ = view.set_item_slot(MIXER_INPUT_A as u32, next_a);
+        let _ = view.set_item_slot(MIXER_INPUT_B as u32, next_b);
+    });
+}
+
+// ---------------------------------------------------------------------------
 // The status property and the push queue
 // ---------------------------------------------------------------------------
 
@@ -1083,13 +1316,17 @@ fn push_energy(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
     for face in Direction::ALL {
         let normal = face.normal();
         let target = [pos[0] + normal[0], pos[1] + normal[1], pos[2] + normal[2]];
-        if block_at(host, level, target).as_deref() != Some(MACERATOR) {
-            continue;
-        }
+        // The turbine feeds whichever energy-taking machine it touches: the
+        // macerator and the mixer alike.
+        let capacity = match block_at(host, level, target).as_deref() {
+            Some(MACERATOR) => MACERATOR_CAPACITY,
+            Some(MIXER) => MIXER_CAPACITY,
+            _ => continue,
+        };
         let Some(to) = entity_data(host, level, target) else {
             continue;
         };
-        let room = (MACERATOR_CAPACITY - read_int(&to, KEY_ENERGY)).max(0);
+        let room = (capacity - read_int(&to, KEY_ENERGY)).max(0);
         let moved = have.min(TURBINE_MAX_TRANSFER).min(room);
         if moved <= 0 {
             continue;
@@ -1210,6 +1447,23 @@ fn status_text(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], tag: &
                 output,
             )
         }
+        MIXER => {
+            let mixer = mixer_from(&data);
+            let input_a = slot_text(host, &entity, MIXER_INPUT_A);
+            let input_b = slot_text(host, &entity, MIXER_INPUT_B);
+            let output = slot_text(host, &entity, MIXER_OUTPUT);
+            format!(
+                "gtceu mixer {at} energy={}/{} progress={}/{} eu/t={} inputs {} | {} output {}",
+                mixer.energy,
+                MIXER_CAPACITY,
+                mixer.progress,
+                MIXER_DURATION,
+                MIXER_EUT,
+                input_a,
+                input_b,
+                output,
+            )
+        }
         _ => format!("gtceu nothing{at}"),
     }
 }
@@ -1229,21 +1483,25 @@ fn take_output(
     player: Option<PlayerRef>,
 ) -> String {
     let nothing = format!("gtceu nothing x={} y={} z={}", pos[0], pos[1], pos[2]);
-    if block_at(host, level, pos).as_deref() != Some(MACERATOR) {
-        return nothing;
-    }
+    // The macerator's and the mixer's output slot are the only ones this
+    // slice lets `/gtceu take` pull from.
+    let output_slot = match block_at(host, level, pos).as_deref() {
+        Some(MACERATOR) => MACERATOR_OUTPUT,
+        Some(MIXER) => MIXER_OUTPUT,
+        _ => return nothing,
+    };
     let Some(handler) = level.capability(host, &mod_api::ITEMS, pos, None) else {
         return "gtceu took none".to_owned();
     };
-    let Some(resource) = handler.resource(host, MACERATOR_OUTPUT) else {
+    let Some(resource) = handler.resource(host, output_slot) else {
         return "gtceu took none".to_owned();
     };
-    let amount = handler.amount(host, MACERATOR_OUTPUT);
+    let amount = handler.amount(host, output_slot);
     let moved = host
         .transaction(|host, tx| {
             Ok::<u32, ()>(
                 handler
-                    .extract_at(host, tx, MACERATOR_OUTPUT, &resource, amount)
+                    .extract_at(host, tx, output_slot, &resource, amount)
                     .unwrap_or(0),
             )
         })

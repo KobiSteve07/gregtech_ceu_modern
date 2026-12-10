@@ -1,3 +1,7 @@
 # Sunrise SDK cache and build artifacts
 /.sunrise/
 /target/
+
+# Python writer caches
+__pycache__/
+*.pyc

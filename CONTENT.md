@@ -22,17 +22,17 @@ own `c:ores/iron` holds).
 
 | Tree | Files |
 |---|---|
-| `assets/gtceu/blockstates/` | 4 (`iron_ore`, the three machines with 8 variants each) |
-| `assets/gtceu/models/block/` | 7 (4 machine models: idle + active for the boiler, turbine and macerator; 1 ore model) |
-| `assets/gtceu/models/item/` | 52 (32 tools + 8 ingredient forms + the 12 component/ore/machine models) |
-| `assets/gtceu/items/` | 52 (26.3 item definitions, one per item) |
-| `assets/gtceu/textures/` | 23 carried from the jar + 8 component bakes + 103 tool textures (43 jar masks + 60 per-material baked tints; see [`SOURCE.md`](SOURCE.md)) |
-| `assets/gtceu/lang/` | 1 (`en_us.json`, 58 entries) |
-| `data/gtceu/sunrise/block/` | 4 |
-| `data/gtceu/sunrise/item/` | 48 (1 ore + 8 crafting components + 32 tools + 7 tool ingredients) |
-| `data/gtceu/loot_table/blocks/` | 4 (26.3 `"condition"` shape) |
-| `data/gtceu/recipe/` | 35 (the 3 machine recipes below + 32 tool recipes) |
-| `data/gtceu/tags/item/crafting_tools/` | 3 (`file`, `hammer`, `screwdriver`) |
+| `assets/gtceu/blockstates/` | 5 (`iron_ore`, the four machines with 8 variants each) |
+| `assets/gtceu/models/block/` | 9 (idle + active for the boiler, turbine, macerator and mixer; 1 ore model) |
+| `assets/gtceu/models/item/` | 60 (32 tools + 8 ingredient forms + the 12 component/ore/machine models + 8 alloy forms) |
+| `assets/gtceu/items/` | 60 (26.3 item definitions, one per item) |
+| `assets/gtceu/textures/` | 153 (23 carried from the jar + 8 component bakes + 103 tool textures + the dust/ingot/mortar bakes and the mixer machine overlays; see [`SOURCE.md`](SOURCE.md)) |
+| `assets/gtceu/lang/` | 1 (`en_us.json`, 66 entries) |
+| `data/gtceu/sunrise/block/` | 5 |
+| `data/gtceu/sunrise/item/` | 55 (1 ore + 8 crafting components + 32 tools + 7 tool ingredients + 7 alloy items) |
+| `data/gtceu/loot_table/blocks/` | 5 (26.3 `"condition"` shape) |
+| `data/gtceu/recipe/` | 41 (the 4 machine recipes below + 32 tool recipes + 5 alloy recipes) |
+| `data/gtceu/tags/item/crafting_tools/` | 4 (`file`, `hammer`, `screwdriver`, `mortar`) |
 | `data/minecraft/tags/block/mineable/` | 1 |
 | `data/c/tags/block/` | 2 |
 | `sunrise-mod.toml` | the manifest (`api = "0.2"`, `side = "both"`, `capabilities = ["registries"]`, `[native]` pin) |
@@ -40,11 +40,12 @@ own `c:ores/iron` holds).
 `tools/assemble_content.py` wrote the machine/ore content (it targeted the retired
 `content/` folder; the files now live at the package root) and copies the 23 carried
 files; `python3 tools/assemble_content.py --check` fails if the tree is not what the
-jar gives. `tools/assemble_tools.py` wrote the tool progression (re-runnable).
+jar gives. `tools/assemble_tools.py` wrote the tool progression and
+`tools/assemble_alloy.py` the bronze alloying increment (both re-runnable).
 
 ## Crafting recipes
 
-The three machines carry their faithful GregTech CEu Modern 7.0.2 crafting recipes
+The four machines carry their faithful GregTech CEu Modern 7.0.2 crafting recipes
 (`data/gtceu/recipe/`, vanilla `crafting_shaped`), transcribed from
 `MetaTileEntityLoader`/`ComponentRecipes`/`GTCraftingComponents` of
 `GregTechCEu/GregTech-Modern` at tag `v7.0.2-1.21.1`:
@@ -54,6 +55,7 @@ The three machines carry their faithful GregTech CEu Modern 7.0.2 crafting recip
 | `lp_steam_solid_boiler` (`steam_boiler_coal_bronze`) | `PPP / P·P / BFB` | 5× `bronze_plate`, 2× `minecraft:bricks`, 1× `minecraft:furnace` |
 | `lv_steam_turbine` (`steam_turbine_lv`) | `PCP / RMR / EWE` | 2× `bronze_pipe_normal_fluid`, 1× `basic_electronic_circuit`, 2× `tin_rotor`, 1× `lv_machine_hull`, 2× `lv_electric_motor`, 1× `tin_cable_gt_single` |
 | `lv_macerator` (macerator, LV tier) | `PEG / WWM / CCW` | 1× `lv_electric_piston`, 1× `lv_electric_motor`, 1× `minecraft:diamond`, 3× `tin_cable_gt_single`, 1× `lv_machine_hull`, 2× `basic_electronic_circuit` |
+| `lv_mixer` (mixer, LV tier) | `GRG / GEG / CMC` | 4× `minecraft:glass`, 1× `tin_rotor`, 1× `lv_electric_motor`, 2× `basic_electronic_circuit`, 1× `lv_machine_hull` |
 
 Fidelity notes:
 
@@ -114,6 +116,26 @@ mapping, tint baking) is in [`SOURCE.md`](SOURCE.md).
   (`recipe_logic_status` drops to `idle`, burn counters freeze). Verified in game:
   halt froze the boiler's burn counter, resume restored ticking, halting a running
   turbine flipped `working`→`idle`, and the flag survived quit → rejoin.
+
+## The bronze alloying increment
+
+The first material-processing chain, by `tools/assemble_alloy.py`: bronze from copper and
+tin. Adds seven items (`copper_/tin_{ingot,dust}`, `bronze_dust`, `bronze_/iron_mortar`)
+and the `lv_mixer` machine. The mortar is GT's own tool (the 17th `GTToolType`), placed
+under a `gtceu:crafting_tools/mortar` tag. The chain, verified end-to-end in game:
+
+- **Grind** (`grind_copper`, `grind_tin`): a `"X"/"m"` shaped recipe in the 2×2 grid —
+  one ingot over one mortar (the tag) gives one dust. The tag ingredient matched the
+  bronze mortar in game.
+- **Mix** (`lv_mixer`): 3 copper dust + 1 tin dust → 4 bronze dust over 400 ticks at
+  8 EU/t, driven by turbine-transferred EU. The recipe matched and completed in game.
+- **Smelt** (`smelt_bronze_dust_to_ingot`): a vanilla `minecraft:smelting` recipe,
+  dust → ingot, 200 ticks, 0 XP.
+
+Fidelity caveat: GTM registers its recipes in Java (the `v7.0.2-1.21.1` tree carries zero
+recipe JSONs), so the exact grind/alloy numbers are taken from the 7.0.2 material flow
+and confirmed working in game rather than re-extracted from data. Whether GTM's grind
+consumes the mortar (vanilla shaped-craft semantics do) stays open against the jar.
 
 ## What is not there
 
