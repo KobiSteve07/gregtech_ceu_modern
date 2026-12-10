@@ -295,6 +295,287 @@ impl SteamAlloySmelter {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The five simple steam machines — extractor, compressor, forge hammer,
+// furnace and rock crusher
+// ---------------------------------------------------------------------------
+
+/// `SimpleSteamMachine.createSteamTank`: 16 buckets, `IO.IN` — the same tank
+/// as the steam macerator's and the steam alloy smelter's.
+pub const SIMPLE_STEAM_TANK_MB: i32 = 16_000;
+/// `SimpleSteamMachine.getConversionRate` at low pressure: the same 1 mB/EU
+/// as the other two steam machines'.
+pub const SIMPLE_STEAM_CONVERSION: i32 = 1;
+/// The longest doubled duration in any of the five tables — the extractor's
+/// 400-tick default — what [`SimpleSteamMachine::clamped`] caps progress at.
+pub const SIMPLE_STEAM_MAX_DURATION: u32 = 800;
+
+/// The five simple steam machines' block ids — GTM's
+/// `registerSimpleSteamMachines("steam_" + name, ...)` ids with the LP
+/// prefix — the keys [`simple_steam_recipe`] matches its tables on, as each
+/// machine runs its own recipe type.
+pub const SIMPLE_STEAM_EXTRACTOR: &str = "gtceu:lp_steam_extractor";
+pub const SIMPLE_STEAM_COMPRESSOR: &str = "gtceu:lp_steam_compressor";
+pub const SIMPLE_STEAM_FORGE_HAMMER: &str = "gtceu:lp_steam_forge_hammer";
+pub const SIMPLE_STEAM_FURNACE: &str = "gtceu:lp_steam_furnace";
+pub const SIMPLE_STEAM_ROCK_CRUSHER: &str = "gtceu:lp_steam_rock_crusher";
+
+/// A recipe of the simple steam machines' tables, with the low-pressure
+/// `recipeModifier`'s doubled duration and the 1 mB/EU conversion already
+/// applied, as [`simple_steam_recipe`] does for every entry it carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SimpleSteamRecipe {
+    /// The output's item id.
+    pub output: &'static str,
+    /// How many of the input the operation spends.
+    pub input_count: u32,
+    /// How many outputs the operation makes.
+    pub output_count: u32,
+    /// Ticks the doubled operation runs.
+    pub duration: u32,
+    /// Millibuckets of steam the tank pays a tick: the recipe's `EUt` times
+    /// the conversion rate.
+    pub mb_per_tick: i32,
+}
+
+/// The five simple steam machines' saved state: their steam tank and their
+/// progress — the same shape as [`SteamMacerator`]'s and [`SteamAlloySmelter`]'s,
+/// shared by all five because `registerSimpleSteamMachines` builds them from
+/// the one `SimpleSteamMachine` class.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SimpleSteamMachine {
+    /// Steam in the tank, 0 to [`SIMPLE_STEAM_TANK_MB`].
+    pub steam_mb: i32,
+    /// Ticks of the running operation done; 0 when idle.
+    pub progress: u32,
+}
+
+impl SimpleSteamMachine {
+    /// A freshly placed simple steam machine: an empty tank.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "tested pure API; the glue moves steam through the engine's own handlers"
+        )
+    )]
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// One server tick, with the input's recipe if it has one: the tank pays
+    /// the recipe's [`SimpleSteamRecipe::mb_per_tick`] a tick, and the
+    /// operation runs for its doubled [`SimpleSteamRecipe::duration`].
+    pub fn tick(&mut self, recipe: Option<&SimpleSteamRecipe>) -> MaceratorStep {
+        let Some(recipe) = recipe else {
+            // No input that matches: the operation is gone, not merely waiting.
+            self.progress = 0;
+            return MaceratorStep::Idle;
+        };
+        if self.steam_mb < recipe.mb_per_tick {
+            return MaceratorStep::Idle;
+        }
+        self.steam_mb -= recipe.mb_per_tick;
+        self.progress += 1;
+        if self.progress >= recipe.duration {
+            self.progress = 0;
+            return MaceratorStep::Finished;
+        }
+        MaceratorStep::Working
+    }
+
+    /// Put up to `amount` of steam in; what did not fit.
+    #[cfg_attr(
+        not(test),
+        allow(
+            dead_code,
+            reason = "tested pure API; the glue moves steam through the engine's own handlers"
+        )
+    )]
+    pub fn add_steam(&mut self, amount: i32) -> i32 {
+        let room = (SIMPLE_STEAM_TANK_MB - self.steam_mb).max(0);
+        let moved = amount.max(0).min(room);
+        self.steam_mb += moved;
+        amount - moved
+    }
+
+    /// Clamp the state back into its ranges, as a loaded NBT might need.
+    #[must_use]
+    pub fn clamped(mut self) -> Self {
+        self.steam_mb = self.steam_mb.clamp(0, SIMPLE_STEAM_TANK_MB);
+        self.progress = self.progress.min(SIMPLE_STEAM_MAX_DURATION);
+        self
+    }
+}
+
+/// Build a [`SimpleSteamRecipe`] entry for the tables below, as the `Some`
+/// they return: GTM's output, counts and duration, with the recipe's `EUt`
+/// turned into millibuckets a tick by the low-pressure conversion rate.
+macro_rules! simple_recipe {
+    ($output:expr, $inputs:expr, $outputs:expr, $duration:expr, $eut:expr) => {
+        Some(SimpleSteamRecipe {
+            output: $output,
+            input_count: $inputs,
+            output_count: $outputs,
+            duration: $duration,
+            mb_per_tick: $eut * SIMPLE_STEAM_CONVERSION,
+        })
+    };
+}
+
+/// The simple steam machines' recipe tables, from GTM 7.0.2 — every entry
+/// the slice carries, with the low-pressure `recipeModifier`'s doubled
+/// duration and the 1 mB/EU conversion applied:
+///
+/// - the extractor's, `VanillaStandardRecipes`' flower-to-dye and friends:
+///   GTM registers no duration or `EUt`, so the type's `prepareBuilder`
+///   default — 400 ticks at 2 EU a tick, doubled to 800 here — runs.
+/// - the compressor's, `VanillaStandardRecipes.compressingRecipes`' vanilla
+///   block recipes: 300 ticks at 2 EU a tick (200 for the snowball one),
+///   doubled to 600 and 400. GTM's plate, block and raw-ore compressor
+///   recipes need material items this slice does not carry, and
+///   `stone_from_dust` and `ice_from_dust` need the stone and ice dusts.
+/// - the forge hammer's, `VanillaStandardRecipes`' two vanilla entries: the
+///   dripstone block and the hay block. The ore-forge hammer recipes need
+///   the ore processing line's items.
+/// - the furnace's and the rock crusher's tables are empty here: GTM
+///   registers nothing to `FURNACE_RECIPES` at all — the type maps the
+///   vanilla `RecipeType.SMELTING`, whose map the port does not carry — and
+///   the rock crusher's 15 `MiscRecipeLoader` entries are `notConsumable` +
+///   fluid-data stone recipes that do not fit an item-in, item-out model.
+///
+/// The lookup keys on the machine, as GTM's machines each run their own
+/// recipe type: the furnace's and the rock crusher's empty tables match
+/// nothing, and an input no table carries matches nothing.
+#[must_use]
+pub fn simple_steam_recipe(machine: &str, input: &str) -> Option<SimpleSteamRecipe> {
+    match (machine, input) {
+        // -- the extractor: GTM's flower-to-dye recipes, all at the type's
+        // 400-tick, 2-EU default, doubled to 800 ticks and 2 mB a tick -----
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:poppy") => {
+            simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:blue_orchid") => {
+            simple_recipe!("minecraft:light_blue_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:allium") => {
+            simple_recipe!("minecraft:magenta_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:azure_bluet") => {
+            simple_recipe!("minecraft:light_gray_dye", 1, 1, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:red_tulip") => {
+            simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:orange_tulip") => {
+            simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:white_tulip") => {
+            simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:pink_tulip") => {
+            simple_recipe!("minecraft:pink_dye", 1, 1, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:oxeye_daisy") => {
+            simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:dandelion") => {
+            simple_recipe!("minecraft:yellow_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:cornflower") => {
+            simple_recipe!("minecraft:blue_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:lily_of_the_valley") => {
+            simple_recipe!("minecraft:white_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:wither_rose") => {
+            simple_recipe!("minecraft:black_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:sunflower") => {
+            simple_recipe!("minecraft:yellow_dye", 1, 3, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:lilac") => {
+            simple_recipe!("minecraft:magenta_dye", 1, 3, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:rose_bush") => {
+            simple_recipe!("minecraft:red_dye", 1, 3, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:peony") => {
+            simple_recipe!("minecraft:pink_dye", 1, 3, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:beetroot") => {
+            simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:torchflower") => {
+            simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:pitcher_plant") => {
+            simple_recipe!("minecraft:cyan_dye", 1, 3, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:pink_petals") => {
+            simple_recipe!("minecraft:pink_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:sea_pickle") => {
+            simple_recipe!("minecraft:lime_dye", 1, 2, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:bone_meal") => {
+            simple_recipe!("minecraft:white_dye", 1, 1, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:lapis_lazuli") => {
+            simple_recipe!("minecraft:blue_dye", 1, 1, 800, 2)
+        }
+        (SIMPLE_STEAM_EXTRACTOR, "minecraft:ink_sac") => {
+            simple_recipe!("minecraft:black_dye", 1, 1, 800, 2)
+        }
+        // -- the compressor: GTM's vanilla compressing recipes, 300 ticks at
+        // 2 EU a tick (the snowball one 200), doubled to 600 and 400 -------
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:sand") => {
+            simple_recipe!("minecraft:sandstone", 4, 1, 600, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:red_sand") => {
+            simple_recipe!("minecraft:red_sandstone", 4, 1, 600, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:brick") => {
+            simple_recipe!("minecraft:bricks", 4, 1, 600, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:nether_brick") => {
+            simple_recipe!("minecraft:nether_bricks", 4, 1, 600, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:snow_block") => {
+            simple_recipe!("minecraft:ice", 1, 1, 600, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:clay_ball") => {
+            simple_recipe!("minecraft:clay", 4, 1, 600, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:snowball") => {
+            simple_recipe!("minecraft:snow_block", 4, 1, 400, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:glowstone_dust") => {
+            simple_recipe!("minecraft:glowstone", 4, 1, 600, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:ice") => {
+            simple_recipe!("minecraft:packed_ice", 9, 1, 600, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:packed_ice") => {
+            simple_recipe!("minecraft:blue_ice", 9, 1, 600, 2)
+        }
+        (SIMPLE_STEAM_COMPRESSOR, "minecraft:pointed_dripstone") => {
+            simple_recipe!("minecraft:dripstone_block", 4, 1, 600, 2)
+        }
+        // -- the forge hammer: GTM's two vanilla entries, doubled -----------
+        (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:dripstone_block") => {
+            simple_recipe!("minecraft:pointed_dripstone", 1, 4, 600, 2)
+        }
+        (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:hay_block") => {
+            simple_recipe!("minecraft:wheat", 1, 9, 400, 2)
+        }
+        // The furnace's and the rock crusher's tables are empty, as the docs
+        // above say; their inputs match nothing.
+        _ => None,
+    }
+}
+
 /// The one ore this slice carries, as the block the jar registers.
 pub const IRON_ORE: &str = "gtceu:iron_ore";
 /// The vanilla block of the same ore: `c:ores/iron` holds both upstream.
@@ -1483,6 +1764,101 @@ mod tests {
         assert_eq!(alloy_smelter_output(4, 2), Some(BRONZE_INGOT_ITEM));
         assert_eq!(alloy_smelter_output(2, 1), None);
         assert_eq!(alloy_smelter_output(3, 0), None);
+    }
+
+    #[test]
+    fn the_simple_steam_tables_carry_gtm_s_own_entries() {
+        let poppy =
+            simple_steam_recipe(SIMPLE_STEAM_EXTRACTOR, "minecraft:poppy")
+                .expect("GTM's extractor dye recipe");
+        assert_eq!(poppy.output, "minecraft:red_dye");
+        assert_eq!((poppy.input_count, poppy.output_count), (1, 2));
+        assert_eq!(
+            (poppy.duration, poppy.mb_per_tick),
+            (800, 2),
+            "the type's 400-tick, 2-EU default, doubled"
+        );
+        let sand =
+            simple_steam_recipe(SIMPLE_STEAM_COMPRESSOR, "minecraft:sand")
+                .expect("GTM's compressor recipe");
+        assert_eq!(
+            (sand.input_count, sand.output_count, sand.duration),
+            (4, 1, 600),
+            "4 sand into sandstone at the doubled 300 ticks"
+        );
+        let hay =
+            simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "minecraft:hay_block")
+                .expect("GTM's forge hammer recipe");
+        assert_eq!(
+            (hay.output, hay.output_count, hay.duration),
+            ("minecraft:wheat", 9, 400),
+            "the hay block's doubled 200 ticks"
+        );
+        assert_eq!(
+            simple_steam_recipe(SIMPLE_STEAM_EXTRACTOR, "minecraft:iron_ore"),
+            None
+        );
+        // The machine keys the table, as GTM's machines each run their own
+        // recipe type: the furnace's and the rock crusher's are empty, so
+        // they match nothing an input of another machine's table would.
+        assert_eq!(
+            simple_steam_recipe(SIMPLE_STEAM_FURNACE, "minecraft:sand"),
+            None,
+            "the furnace's table is empty"
+        );
+        assert_eq!(
+            simple_steam_recipe(SIMPLE_STEAM_ROCK_CRUSHER, "minecraft:sand"),
+            None,
+            "the rock crusher's table is empty"
+        );
+    }
+
+    #[test]
+    fn the_simple_steam_machine_burns_the_recipe_rate() {
+        let recipe = simple_steam_recipe(SIMPLE_STEAM_COMPRESSOR, "minecraft:sand")
+            .expect("a recipe");
+        let mut machine = SimpleSteamMachine::new();
+        machine.add_steam(1_200);
+        for tick in 1..600 {
+            assert_eq!(machine.tick(Some(&recipe)), MaceratorStep::Working);
+            assert_eq!(machine.steam_mb, 1_200 - 2 * tick);
+        }
+        assert_eq!(machine.tick(Some(&recipe)), MaceratorStep::Finished);
+        assert_eq!(machine.progress, 0);
+        assert_eq!(machine.steam_mb, 0);
+    }
+
+    #[test]
+    fn the_simple_steam_machine_idles_without_a_recipe_or_steam() {
+        let recipe = simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "minecraft:hay_block")
+            .expect("a recipe");
+        let mut machine = SimpleSteamMachine::new();
+        machine.add_steam(800);
+        machine.progress = 5;
+        assert_eq!(machine.tick(None), MaceratorStep::Idle);
+        assert_eq!(machine.progress, 0, "a missing input ends the operation");
+        assert_eq!(machine.tick(Some(&recipe)), MaceratorStep::Working);
+        let mut dry = SimpleSteamMachine::new();
+        assert_eq!(dry.tick(Some(&recipe)), MaceratorStep::Idle);
+        assert_eq!(dry.progress, 0);
+    }
+
+    #[test]
+    fn the_simple_steam_machine_tank_holds_sixteen_buckets() {
+        let mut machine = SimpleSteamMachine::new();
+        assert_eq!(machine.add_steam(20_000), 4_000);
+        assert_eq!(machine.steam_mb, SIMPLE_STEAM_TANK_MB);
+    }
+
+    #[test]
+    fn the_simple_steam_machine_clamps_like_the_others() {
+        let machine = SimpleSteamMachine {
+            steam_mb: -5,
+            progress: 9_999,
+        }
+        .clamped();
+        assert_eq!(machine.steam_mb, 0);
+        assert_eq!(machine.progress, SIMPLE_STEAM_MAX_DURATION);
     }
 
     #[test]

@@ -321,3 +321,53 @@ Operational lessons from this pass:
   placement (see section 11) had left an iron ore block at 10,69,0; the interact
   raycast refused every click until it was removed. When an interact says "no face is
   visible", check the blocks between the player and the target.
+
+## 13. The five simple steam machines on Sunrise (2026-12-10)
+
+The five `registerSimpleSteamMachines` machines, verified in game around a freshly
+placed boiler at 9,68,0 — the compressor at 8,68,0 (west), the extractor at 8,69,0
+(north), the forge hammer at 8,67,0 (south), the furnace at 10,67,0 and the rock
+crusher at 10,69,0:
+
+- **Startup**: 49 recipes load with no startup refusal; 51 unit tests pass.
+- **Boiler push**: the old boiler had burnt out with a full tank (the §12 deadlock
+  again); the fresh one's production pushed into the adjacent compressor until its tank
+  read 16,000/16,000, and that tank survived a quit → rejoin.
+- **Extractor**: poppy ×2 inserted → 2 red dye an operation at the doubled 800 ticks,
+  2 mB a tick (1,600 mB); two operations ran back-to-back (the input slot stepped 2 → 1
+  → 0) and `/gtceu take` pulled **red dye ×4**.
+- **Compressor**: sand ×8 inserted → 4 sand an operation into sandstone at the doubled
+  600 ticks, 2 mB a tick (1,200 mB); the steam spend matched the recipe exactly (2,292
+  mB = 1,200 for the first operation + 1,092 at progress 546/600 of the second) and
+  **two sandstones** were taken.
+- **Forge hammer**: hay block → **9 wheat** at the doubled 400 ticks, 2 mB a tick
+  (800 mB); the tank stopped at exactly 800 mB after the one operation.
+- **Furnace and rock crusher**: right-click with sand was refused — `input=none`, tank
+  untouched — their tables are empty (GTM registers nothing to `FURNACE_RECIPES`; the
+  rock crusher's 15 `MiscRecipeLoader` entries are `notConsumable` + fluid recipes that
+  do not fit the item-in, item-out model).
+
+Bug found and fixed during this pass:
+
+- **The recipe lookup must be machine-keyed.** A first cut matched inputs across all
+  five tables regardless of the machine, so the furnace — whose GTM table is empty —
+  happily processed the compressor's sand. GTM's machines each run their own recipe
+  type; `simple_steam_recipe` now keys on `(machine, input)`, a regression test locks
+  the furnace's and the rock crusher's empty-table case, and the fix was re-verified in
+  game: both refuse sand.
+
+Operational lessons from this pass:
+
+- **`goto` reports arrival without moving the player.** `{"arrived":true,…}` yet Pos
+  never changed — a ctl quirk on this build. Use vanilla `tp @s X Y Z` instead; it
+  works, but the player falls to the terrain afterwards.
+- **`tp` into a machine's column traps the player inside the block.** Feet at y=69.0
+  inside the extractor: every interact then failed with "no face … is in the way"
+  (the raycast starts inside the neighbour). Check Pos after teleporting.
+- **A machine above or below another shadows it.** The extractor at 8,69,0 blocked
+  every ray to the compressor at 8,68,0 from any standing spot. Workaround:
+  `setblock` the shadowing machine to air, interact, verify, `setblock` it back (its
+  NBT is lost — fine once its work has been taken).
+- **`gtceu fill` adds, it does not set.** It moved 800 mB into a tank that already
+  held 800 (the status math — 800 + 800 − 12 spent = 1,588 — confirmed it). Verify
+  spend rates from tank *deltas*, not tank values.

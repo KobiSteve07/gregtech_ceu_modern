@@ -91,15 +91,20 @@ energy/fluid hand-off.
 | `gtceu:lv_mixer` | the bronze increment's machine, GTM's `mixer/dust_bronze` recipe verbatim: **3 copper dust + 1 tin dust → 4 bronze dust** at **7 EU/t for 400 ticks** (`VA[ULV] = 7`), two input slots and one output, fed by turbine-transferred EU. |
 | `gtceu:lp_steam_macerator` | the steam increment's machine: the macerator's recipe table at **2 mB of steam a tick for 800 ticks** (the low-pressure `recipeModifier` doubles the 400-tick duration; 1,600 mB an operation), a **16-bucket (16,000 mB) input-only steam tank**, one input and one output slot. The boiler pushes steam into it like the turbine. |
 | `gtceu:lp_steam_alloy_smelter` | the steam alloy smelter increment: GTM's alloy-smelter bronze recipe — **3 copper + 1 tin (dust or ingot, any arrangement) → 4 bronze ingots** at 16 EU/t for 200 ticks, doubled to **400 ticks at 16 mB a tick (6,400 mB an operation)** — the same 16-bucket input-only steam tank, two input slots and one output like the mixer's. The boiler pushes steam into it too. |
+| `gtceu:lp_steam_extractor` | one of the five simple steam machines: GTM's flower-to-dye table (25 entries — the 22 flowers and plants plus bone meal, lapis lazuli and ink sac), each **1 input → 1–3 dye at the type's 400-tick, 2-EU default, doubled to 800 ticks at 2 mB a tick (1,600 mB an operation)**. One input and one output slot, the 16-bucket input-only tank. |
+| `gtceu:lp_steam_compressor` | GTM's vanilla compressing table (11 entries — sand→sandstone, snowball→snow block, ice→packed ice and the rest), **1–9 inputs → 1 output at the doubled 600 ticks (the snowball one 400) at 2 mB a tick**. Same slots and tank. |
+| `gtceu:lp_steam_forge_hammer` | GTM's two vanilla entries — **1 dripstone block → 4 pointed dripstone (600 ticks)** and **1 hay block → 9 wheat (400 ticks)**, both at 2 mB a tick. Same slots and tank. |
+| `gtceu:lp_steam_furnace` | the fifth machine's table is **empty here**: GTM registers nothing to `FURNACE_RECIPES` — the type maps vanilla `RecipeType.SMELTING`, whose map the port does not carry. It takes inputs and runs nothing; right-click refuses everything. |
+| `gtceu:lp_steam_rock_crusher` | likewise **empty**: its 15 GTM `MiscRecipeLoader` entries are `notConsumable` + fluid-data stone recipes that do not fit an item-in, item-out model. Refuses everything. |
 | `gtceu:iron_ore` | the one ore the slice carries; the recipe table also accepts vanilla `minecraft:iron_ore` (both are in `c:ores/iron` upstream). |
 | `gtceu:crushed_iron_ore` | the output item. |
 
 The machines carry their jar blockstates' rotations, their jar textures (idle and
 active overlays), GT's own names, loot tables and the `c:ores/iron` tag. The connections
 are **direct adjacency** (a machine against a machine): the boiler pushes steam into the
-turbine and the steam macerator, the turbine pushes EU into the macerator and the mixer —
-which is how GT behaves with no conduit, and this jar has no cable blockstate in the
-slice's reach.
+turbine, the steam macerator, the alloy smelter and the five simple steam machines, the
+turbine pushes EU into the macerator and the mixer — which is how GT behaves with no
+conduit, and this jar has no cable blockstate in the slice's reach.
 
 **Out (gaps, stated as gaps)**
 
@@ -107,10 +112,10 @@ slice's reach.
   multiblocks (large boilers, the large turbine, EBF, distillation tower…), cables and
   pipes, covers, tools, circuits, the material system (dusts, ingots, plates, fluids),
   worldgen and ore veins, the recycler/rotor-decomposition recipes (`MaceratorLogic`),
-  the rest of the steam machines (extractor, compressor, forge hammer, furnace, rock
-  crusher, the LP/HP miners…), the LV/MV/HV tiers above
+  the rest of the steam machines (the LP/HP miners… — the furnace's and the rock
+  crusher's empty recipe tables above included), the LV/MV/HV tiers above
   the slice, the battery buffers, transformers.
-- **GUIs and screens** for the six machines: there is no `createUI` half here, so
+- **GUIs and screens** for the eleven machines: there is no `createUI` half here, so
   inserting is a right click and reading is `/gtceu status` (or the action bar). The
   machines keep their GT slot/tank shape so a later slice can add the screen.
 - **The boiler's ash output**: `SteamSolidBoilerMachine.afterWorking` drops ash/dark ash

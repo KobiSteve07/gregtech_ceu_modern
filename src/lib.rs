@@ -44,11 +44,16 @@ use crate::runtime::{
     BRONZE_DUST_ITEM, BRONZE_INGOT_ITEM, COPPER_DUST_ITEM, COPPER_INGOT_ITEM, MACERATOR_CAPACITY,
     MACERATOR_CRUSHED, MACERATOR_DURATION, MACERATOR_EUT, MAX_TEMPERATURE, MIXER_BRONZE_DUST,
     MIXER_CAPACITY, MIXER_COPPER_DUST, MIXER_DURATION, MIXER_EUT, MIXER_TIN_DUST, Macerator,
-    MaceratorStep, Mixer, STEAM_ALLOY_SMELTER_DURATION, STEAM_ALLOY_SMELTER_TANK_MB,
+    MaceratorStep, Mixer, SIMPLE_STEAM_COMPRESSOR as STEAM_COMPRESSOR,
+    SIMPLE_STEAM_EXTRACTOR as STEAM_EXTRACTOR, SIMPLE_STEAM_FORGE_HAMMER as STEAM_FORGE_HAMMER,
+    SIMPLE_STEAM_FURNACE as STEAM_FURNACE, SIMPLE_STEAM_ROCK_CRUSHER as STEAM_ROCK_CRUSHER,
+    SIMPLE_STEAM_TANK_MB, SimpleSteamMachine, SimpleSteamRecipe,
+    STEAM_ALLOY_SMELTER_DURATION, STEAM_ALLOY_SMELTER_TANK_MB,
     STEAM_MACERATOR_CONVERSION, STEAM_MACERATOR_DURATION, STEAM_MACERATOR_TANK_MB, SteamAlloySmelter,
     SteamMacerator, STEAM_TANK_MB, TIN_DUST_ITEM, TIN_INGOT_ITEM, TURBINE_CAPACITY,
     TURBINE_DURATION, TURBINE_MAX_TRANSFER, TURBINE_OUTPUT_TANK_MB, TURBINE_STEAM_TANK_MB, Turbine,
     WATER_TANK_MB, alloy_smelter_output, burn_ticks_for, macerator_output, mixer_output,
+    simple_steam_recipe,
 };
 
 const BOILER: &str = "gtceu:lp_steam_solid_boiler";
@@ -103,6 +108,13 @@ const STEAM_ALLOY_SMELTER_INPUT_A: usize = 0;
 const STEAM_ALLOY_SMELTER_INPUT_B: usize = 1;
 const STEAM_ALLOY_SMELTER_OUTPUT: usize = 2;
 const STEAM_ALLOY_SMELTER_STEAM: usize = 0;
+// The five simple steam machines' input and output — one of each, as the
+// steam macerator's, since `registerSimpleSteamMachines` builds them all from
+// `SimpleSteamMachine` and every recipe type they carry is `(1, 1)` — and
+// their single steam tank.
+const SIMPLE_STEAM_INPUT: usize = 0;
+const SIMPLE_STEAM_OUTPUT: usize = 1;
+const SIMPLE_STEAM_TANK: usize = 0;
 
 fn read_int(nbt: &Compound, key: &str) -> i32 {
     match nbt.get(&key.into()) {
@@ -230,7 +242,17 @@ fn merge_data(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], data: C
 fn is_machine(block: &str) -> bool {
     matches!(
         block,
-        BOILER | TURBINE | MACERATOR | MIXER | STEAM_MACERATOR | STEAM_ALLOY_SMELTER
+        BOILER
+            | TURBINE
+            | MACERATOR
+            | MIXER
+            | STEAM_MACERATOR
+            | STEAM_ALLOY_SMELTER
+            | STEAM_EXTRACTOR
+            | STEAM_COMPRESSOR
+            | STEAM_FORGE_HAMMER
+            | STEAM_FURNACE
+            | STEAM_ROCK_CRUSHER
     )
 }
 
@@ -372,6 +394,39 @@ impl Hooks for Mod {
         steam_alloy_smelter_tanks.inputs = vec![STEAM_ALLOY_SMELTER_STEAM];
         steam_alloy_smelter_tanks.outputs = vec![];
         r.block_fluids(&steam_alloy_smelter_block, steam_alloy_smelter_tanks);
+
+        // The five `registerSimpleSteamMachines` machines — extractor,
+        // compressor, forge hammer, furnace and rock crusher — share the
+        // steam macerator's shape: one input, one output, one 16-bucket tank.
+        let steam_simple = [
+            (STEAM_EXTRACTOR, "lp_steam_extractor"),
+            (STEAM_COMPRESSOR, "lp_steam_compressor"),
+            (STEAM_FORGE_HAMMER, "lp_steam_forge_hammer"),
+            (STEAM_FURNACE, "lp_steam_furnace"),
+            (STEAM_ROCK_CRUSHER, "lp_steam_rock_crusher"),
+        ];
+        for (block, name) in steam_simple {
+            let entity = r.block_entity_type(name).blocks(&[block]).build();
+            let _ = r.block_entity_part(&entity, MachinePart);
+            let block_key = r.block_key(block);
+            r.block_container(
+                &block_key,
+                ModContainer {
+                    slots: 2,
+                    faces: std::array::from_fn(|_| all(2)),
+                    inputs: vec![SIMPLE_STEAM_INPUT],
+                    outputs: vec![SIMPLE_STEAM_OUTPUT],
+                    insert_rules: vec![],
+                    menu: None,
+                },
+            );
+            let mut tanks = ModFluidTanks::default();
+            tanks.tanks = vec![SIMPLE_STEAM_TANK_MB];
+            tanks.faces = std::array::from_fn(|_| all(1));
+            tanks.inputs = vec![SIMPLE_STEAM_TANK];
+            tanks.outputs = vec![];
+            r.block_fluids(&block_key, tanks);
+        }
 
         // `native_block_entity_energy` (API 142): the turbine emits one LV amp
         // and the macerator receives one; both are `V[LV] * 64` = 2,048 EU.
@@ -716,6 +771,34 @@ impl Hooks for Mod {
                     );
                 }
             }
+            STEAM_EXTRACTOR | STEAM_COMPRESSOR | STEAM_FORGE_HAMMER | STEAM_FURNACE
+            | STEAM_ROCK_CRUSHER => {
+                let id = item_id(host, held.item());
+                if simple_steam_recipe(&name, &id).is_none() {
+                    say(
+                        host,
+                        player,
+                        format!("{id} has no simple steam machine recipe in this slice"),
+                    );
+                    return Flow::Cancel;
+                }
+                let moved = insert(
+                    host,
+                    level,
+                    pos,
+                    SIMPLE_STEAM_INPUT,
+                    player,
+                    event.click.hand,
+                    &held,
+                );
+                if moved > 0 {
+                    say(
+                        host,
+                        player,
+                        format!("Inserted {id} x{moved} into the {name}"),
+                    );
+                }
+            }
             _ => {
                 let line = status_text(host, level, pos, "");
                 say(host, player, line);
@@ -878,6 +961,13 @@ impl BlockEntityPart for MachinePart {
             Some(MIXER) => tick_mixer(&mut event.subject),
             Some(STEAM_MACERATOR) => tick_steam_macerator(&mut event.subject),
             Some(STEAM_ALLOY_SMELTER) => tick_steam_alloy_smelter(&mut event.subject),
+            Some(STEAM_EXTRACTOR) => tick_steam_simple(&mut event.subject, STEAM_EXTRACTOR),
+            Some(STEAM_COMPRESSOR) => tick_steam_simple(&mut event.subject, STEAM_COMPRESSOR),
+            Some(STEAM_FORGE_HAMMER) => tick_steam_simple(&mut event.subject, STEAM_FORGE_HAMMER),
+            Some(STEAM_FURNACE) => tick_steam_simple(&mut event.subject, STEAM_FURNACE),
+            Some(STEAM_ROCK_CRUSHER) => {
+                tick_steam_simple(&mut event.subject, STEAM_ROCK_CRUSHER)
+            }
             _ => {}
         }
     }
@@ -1552,6 +1642,134 @@ fn finish_alloy_smelting(
     });
 }
 
+// ---------------------------------------------------------------------------
+// The five simple steam machines — extractor, compressor, forge hammer,
+// furnace and rock crusher
+// ---------------------------------------------------------------------------
+
+fn steam_simple_from(nbt: &Compound) -> SimpleSteamMachine {
+    let tanks = read_tanks(nbt, 1);
+    SimpleSteamMachine {
+        steam_mb: tank_amount(&tanks, SIMPLE_STEAM_TANK, STEAM),
+        progress: read_int(nbt, KEY_PROGRESS).max(0) as u32,
+    }
+    .clamped()
+}
+
+fn store_steam_simple(scope: &mut mod_api::BlockEntityScope<'_>, sm: &SimpleSteamMachine) {
+    let steam = if sm.steam_mb > 0 {
+        Some(STEAM.to_owned())
+    } else {
+        None
+    };
+    let tanks: [Tank; 1] = [(steam, sm.steam_mb.clamp(0, SIMPLE_STEAM_TANK_MB))];
+    let _ = scope.with_view(|mut view| {
+        set_int(&mut view, KEY_PROGRESS, sm.progress as i32);
+        let _ = view.set_nbt(KEY_FLUIDS.into(), Some(tanks_tag(&tanks)));
+    });
+}
+
+/// The machine's result for its input: a GTM recipe of the machine's table
+/// the input stack can satisfy, with its output key, or None when nothing
+/// matches or the output slot cannot take it.
+fn simple_steam_result(
+    host: &dyn mod_api::Host,
+    machine: &str,
+    input: Option<&ItemStack>,
+    output: Option<&ItemStack>,
+) -> Option<(ItemKey, SimpleSteamRecipe)> {
+    let stack = input?;
+    let recipe = simple_steam_recipe(machine, &item_id(host, stack.item()))
+        .filter(|recipe| stack.count() >= recipe.input_count)?;
+    let result_key = host.item_key(&Identifier::parse_namespaced(recipe.output)?)?;
+    let limit = host.max_stack_size(result_key).unwrap_or(64);
+    let fits = match output {
+        None => true,
+        Some(out) => {
+            item_id(host, out.item()) == recipe.output
+                && out.count() + recipe.output_count <= limit
+        }
+    };
+    fits.then_some((result_key, recipe))
+}
+
+/// One tick of a simple steam machine: the tank pays the recipe's
+/// millibucket rate for its doubled duration, then the recipe's output comes
+/// out of the recipe's input. All five share this tick, as
+/// `registerSimpleSteamMachines` builds them from the one `SimpleSteamMachine`
+/// class; the machine keys the recipe table, as GTM's machines each run their
+/// own recipe type.
+fn tick_steam_simple(scope: &mut mod_api::BlockEntityScope<'_>, machine: &str) {
+    let Some((input, output, mut sm, pos, level, active)) = scope.with_view(|view| {
+        (
+            view.item_slot(SIMPLE_STEAM_INPUT as u32)
+                .and_then(|slot| slot.to_owned()),
+            view.item_slot(SIMPLE_STEAM_OUTPUT as u32)
+                .and_then(|slot| slot.to_owned()),
+            steam_simple_from(view.nbt()),
+            view.position(),
+            view.level(),
+            read_active(view.nbt()),
+        )
+    }) else {
+        return;
+    };
+    // A halted simple steam machine does nothing and shows idle, as GT's
+    // `setActive(false)`; its venting cycle is not carried.
+    if !active {
+        switch_status(scope.host(), level, pos, false);
+        return;
+    }
+    let result = {
+        let host = scope.host();
+        simple_steam_result(host, machine, input.as_ref(), output.as_ref())
+    };
+    let step = sm.tick(result.as_ref().map(|(_, recipe)| recipe));
+    if step == MaceratorStep::Finished {
+        if let Some((key, recipe)) = result {
+            finish_steam_simple(scope, input, output, key, recipe);
+        }
+    }
+    store_steam_simple(scope, &sm);
+    switch_status(scope.host(), level, pos, sm.progress > 0);
+}
+
+/// Spend the recipe's inputs from the input slot and put its outputs in the
+/// output, as `finish_steam_maceration` does for the macerator's slots.
+fn finish_steam_simple(
+    scope: &mut mod_api::BlockEntityScope<'_>,
+    input: Option<ItemStack>,
+    output: Option<ItemStack>,
+    result: ItemKey,
+    recipe: SimpleSteamRecipe,
+) {
+    let limit = {
+        let host = scope.host();
+        host.max_stack_size(result).unwrap_or(64)
+    };
+    let merged = match output {
+        Some(mut stack) => {
+            let count = stack
+                .count()
+                .saturating_add(recipe.output_count)
+                .min(limit);
+            let _ = stack.set_count(count);
+            Some(stack)
+        }
+        None => ItemStack::new(result, recipe.output_count.min(limit)),
+    };
+    let next_input = input.and_then(|stack| {
+        let left = stack.count().saturating_sub(recipe.input_count);
+        ItemStack::new(stack.item(), left)
+    });
+    let _ = scope.with_view(|mut view| {
+        let _ = view.set_item_slot(SIMPLE_STEAM_OUTPUT as u32, merged);
+        // Unconditional, as the macerator's: a spent slot must clear, not
+        // linger as a zero-count phantom.
+        let _ = view.set_item_slot(SIMPLE_STEAM_INPUT as u32, next_input);
+    });
+}
+
 /// Spend the recipe's three copper and one tin dust from whichever input
 /// slot holds them, and put the four bronze dust in the output.
 fn finish_mixing(
@@ -1683,6 +1901,11 @@ fn push_steam(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
             Some(STEAM_ALLOY_SMELTER) => {
                 (STEAM_ALLOY_SMELTER_TANK_MB, STEAM_ALLOY_SMELTER_STEAM, 1)
             }
+            Some(STEAM_EXTRACTOR)
+            | Some(STEAM_COMPRESSOR)
+            | Some(STEAM_FORGE_HAMMER)
+            | Some(STEAM_FURNACE)
+            | Some(STEAM_ROCK_CRUSHER) => (SIMPLE_STEAM_TANK_MB, SIMPLE_STEAM_TANK, 1),
             _ => continue,
         };
         let Some(to) = entity_data(host, level, target) else {
@@ -1902,6 +2125,41 @@ fn status_text(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], tag: &
                 output,
             )
         }
+        STEAM_EXTRACTOR | STEAM_COMPRESSOR | STEAM_FORGE_HAMMER | STEAM_FURNACE
+        | STEAM_ROCK_CRUSHER => {
+            let sm = steam_simple_from(&data);
+            let input = slot_text(host, &entity, SIMPLE_STEAM_INPUT);
+            let output = slot_text(host, &entity, SIMPLE_STEAM_OUTPUT);
+            let display = match name.as_str() {
+                STEAM_EXTRACTOR => "extractor",
+                STEAM_COMPRESSOR => "compressor",
+                STEAM_FORGE_HAMMER => "forge hammer",
+                STEAM_FURNACE => "furnace",
+                _ => "rock crusher",
+            };
+            // The running recipe's numbers, when the input has one — the
+            // furnace's and the rock crusher's tables are empty, so theirs
+            // show none.
+            let recipe = entity
+                .item_slot(host, SIMPLE_STEAM_INPUT as u32)
+                .ok()
+                .flatten()
+                .and_then(|stack| simple_steam_recipe(&name, &item_id(host, stack.item())));
+            let duration = recipe
+                .map(|recipe| recipe.duration.to_string())
+                .unwrap_or_else(|| "-".to_owned());
+            let mb_per_tick = recipe.map_or(0, |recipe| recipe.mb_per_tick);
+            format!(
+                "gtceu steam {display} {at} steam={}/{} progress={}/{} mb/t={} input={} output={}",
+                sm.steam_mb,
+                SIMPLE_STEAM_TANK_MB,
+                sm.progress,
+                duration,
+                mb_per_tick,
+                input,
+                output,
+            )
+        }
         _ => format!("gtceu nothing{at}"),
     }
 }
@@ -1928,6 +2186,11 @@ fn take_output(
         Some(MIXER) => MIXER_OUTPUT,
         Some(STEAM_MACERATOR) => STEAM_MACERATOR_OUTPUT,
         Some(STEAM_ALLOY_SMELTER) => STEAM_ALLOY_SMELTER_OUTPUT,
+        Some(STEAM_EXTRACTOR)
+        | Some(STEAM_COMPRESSOR)
+        | Some(STEAM_FORGE_HAMMER)
+        | Some(STEAM_FURNACE)
+        | Some(STEAM_ROCK_CRUSHER) => SIMPLE_STEAM_OUTPUT,
         _ => return nothing,
     };
     let Some(handler) = level.capability(host, &mod_api::ITEMS, pos, None) else {
@@ -1973,6 +2236,8 @@ fn fill_tank(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], amount: 
         STEAM_ALLOY_SMELTER => {
             (STEAM, STEAM_ALLOY_SMELTER_STEAM, STEAM_ALLOY_SMELTER_TANK_MB, 1)
         }
+        STEAM_EXTRACTOR | STEAM_COMPRESSOR | STEAM_FORGE_HAMMER | STEAM_FURNACE
+        | STEAM_ROCK_CRUSHER => (STEAM, SIMPLE_STEAM_TANK, SIMPLE_STEAM_TANK_MB, 1),
         _ => return nothing,
     };
     let Some(mut data) = entity_data(host, level, pos) else {

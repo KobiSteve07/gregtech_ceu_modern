@@ -69,5 +69,10 @@
   "item.gtceu.bronze_pipe_small_fluid": "Small Bronze Fluid Pipe",
   "item.gtceu.bronze_hull": "Bronze Machine Hull",
   "block.gtceu.lp_steam_alloy_smelter": "Low Pressure Steam Alloy Smelter",
-  "item.gtceu.bricked_bronze_hull": "Bricked Bronze Hull"
+  "item.gtceu.bricked_bronze_hull": "Bricked Bronze Hull",
+  "block.gtceu.lp_steam_extractor": "Low Pressure Steam Extractor",
+  "block.gtceu.lp_steam_compressor": "Low Pressure Steam Compressor",
+  "block.gtceu.lp_steam_forge_hammer": "Low Pressure Steam Forge Hammer",
+  "block.gtceu.lp_steam_furnace": "Low Pressure Steam Furnace",
+  "block.gtceu.lp_steam_rock_crusher": "Low Pressure Steam Rock Crusher"
 }

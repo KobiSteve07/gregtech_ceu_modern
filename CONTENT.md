@@ -22,18 +22,18 @@ own `c:ores/iron` holds).
 
 | Tree | Files |
 |---|---|
-| `assets/gtceu/blockstates/` | 5 (`iron_ore`, the four machines with 8 variants each) |
-| `assets/gtceu/models/block/` | 9 (idle + active for the boiler, turbine, macerator and mixer; 1 ore model) |
-| `assets/gtceu/models/item/` | 60 (32 tools + 8 ingredient forms + the 12 component/ore/machine models + 8 alloy forms) |
-| `assets/gtceu/items/` | 65 (26.3 item definitions, one per item) |
-| `assets/gtceu/textures/` | 158 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays and the alloy smelter increment's 4 carried jar textures — the machine's front overlays and the two steam-casing sides; see [`SOURCE.md`](SOURCE.md)) |
-| `assets/gtceu/lang/` | 1 (`en_us.json`, 71 entries) |
-| `data/gtceu/sunrise/block/` | 7 |
+| `assets/gtceu/blockstates/` | 12 (`iron_ore`, the eleven machines with 8 variants each) |
+| `assets/gtceu/models/block/` | 23 (idle + active for the eleven machines; 1 ore model) |
+| `assets/gtceu/models/item/` | 70 (32 tools + 6 tool ingredients + 16 material/component forms + 3 hulls + the 11 machine models + the 2 ore forms) |
+| `assets/gtceu/items/` | 70 (26.3 item definitions, one per item) |
+| `assets/gtceu/textures/` | 172 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures and the five-machine increment's 14 — ten front overlays and the extractor's and compressor's four top overlays; see [`SOURCE.md`](SOURCE.md)) |
+| `assets/gtceu/lang/` | 1 (`en_us.json`, 76 entries) |
+| `data/gtceu/sunrise/block/` | 12 |
 | `data/gtceu/sunrise/item/` | 58 (1 ore + 11 crafting components + 32 tools + 7 tool ingredients + 7 alloy items) |
-| `data/gtceu/loot_table/blocks/` | 7 (26.3 `"condition"` shape) |
-| `data/gtceu/recipe/` | 44 (the 6 machine recipes below + 32 tool recipes + 6 alloy recipes) |
+| `data/gtceu/loot_table/blocks/` | 12 (26.3 `"condition"` shape) |
+| `data/gtceu/recipe/` | 49 (the 11 machine recipes below + 32 tool recipes + 6 alloy recipes) |
 | `data/gtceu/tags/item/crafting_tools/` | 4 (`file`, `hammer`, `screwdriver`, `mortar`) |
-| `data/gtceu/tags/item/pistons.json` | 1 (the `#gtceu:pistons` tag GT's steam-macerator recipe uses) |
+| `data/gtceu/tags/item/pistons.json` | 1 (the `#gtceu:pistons` tag GT's steam-machine recipes use) |
 | `data/minecraft/tags/block/mineable/` | 1 |
 | `data/c/tags/block/` | 2 |
 | `sunrise-mod.toml` | the manifest (`api = "0.2"`, `side = "both"`, `capabilities = ["registries"]`, `[native]` pin) |
@@ -43,12 +43,12 @@ own `c:ores/iron` holds).
 files; `python3 tools/assemble_content.py --check` fails if the tree is not what the
 jar gives. `tools/assemble_tools.py` wrote the tool progression,
 `tools/assemble_alloy.py` the bronze alloying increment, `tools/assemble_steam.py`
-the steam-tier increment and `tools/assemble_steam_alloy.py` the steam alloy smelter
-(all re-runnable).
+the steam-tier increment, `tools/assemble_steam_alloy.py` the steam alloy smelter and
+`tools/assemble_steam_machines.py` the five simple steam machines (all re-runnable).
 
 ## Crafting recipes
 
-The four machines carry their faithful GregTech CEu Modern 7.0.2 crafting recipes
+The eleven machines carry their faithful GregTech CEu Modern 7.0.2 crafting recipes
 (`data/gtceu/recipe/`, vanilla `crafting_shaped`), transcribed from
 `MetaTileEntityLoader`/`ComponentRecipes`/`GTCraftingComponents` of
 `GregTechCEu/GregTech-Modern` at tag `v7.0.2-1.21.1`:
@@ -59,6 +59,13 @@ The four machines carry their faithful GregTech CEu Modern 7.0.2 crafting recipe
 | `lv_steam_turbine` (`steam_turbine_lv`) | `PCP / RMR / EWE` | 2× `bronze_pipe_normal_fluid`, 1× `basic_electronic_circuit`, 2× `tin_rotor`, 1× `lv_machine_hull`, 2× `lv_electric_motor`, 1× `tin_cable_gt_single` |
 | `lv_macerator` (macerator, LV tier) | `PEG / WWM / CCW` | 1× `lv_electric_piston`, 1× `lv_electric_motor`, 1× `minecraft:diamond`, 3× `tin_cable_gt_single`, 1× `lv_machine_hull`, 2× `basic_electronic_circuit` |
 | `lv_mixer` (mixer, LV tier) | `GRG / GEG / CMC` | 4× `minecraft:glass`, 1× `tin_rotor`, 1× `lv_electric_motor`, 2× `basic_electronic_circuit`, 1× `lv_machine_hull` |
+| `lp_steam_macerator` (`steam_macerator_bronze`) | `DXD / XMX / PXP` | 2× `minecraft:diamond`, 4× `bronze_pipe_small_fluid`, 1× piston (tag), 1× `bronze_hull` |
+| `lp_steam_alloy_smelter` (`steam_alloy_smelter_bronze`) | `XXX / FMF / XXX` | 6× `bronze_pipe_small_fluid`, 2× `minecraft:furnace`, 1× `bricked_bronze_hull` |
+| `lp_steam_extractor` (`steam_extractor_bronze`) | `XXX / PMG / XXX` | 6× `bronze_pipe_small_fluid`, 1× piston (tag), 1× `bronze_hull`, 1× `minecraft:glass` |
+| `lp_steam_compressor` (`steam_compressor_bronze`) | `XXX / PMP / XXX` | 6× `bronze_pipe_small_fluid`, 2× piston (tag), 1× `bronze_hull` |
+| `lp_steam_forge_hammer` (`steam_forge_hammer_bronze`) | `XPX / XMX / XAX` | 6× `bronze_pipe_small_fluid`, 1× piston (tag), 1× `bronze_hull`, 1× `minecraft:anvil` |
+| `lp_steam_furnace` (`steam_furnace_bronze`) | `XXX / XMX / XFX` | 8× `bronze_pipe_small_fluid`, 1× `bricked_bronze_hull`, 1× `minecraft:furnace` |
+| `lp_steam_rock_crusher` (`steam_rock_crusher_bronze`) | `PXP / XMX / DXD` | 2× piston (tag), 4× `bronze_pipe_small_fluid`, 1× `bronze_hull`, 2× `minecraft:diamond` |
 
 Fidelity notes:
 

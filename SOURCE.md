@@ -224,6 +224,46 @@ ALLOY_SMELTER_RECIPES)`, lang "Low Pressure Steam Alloy Smelter" from the jar):
   `block/casings/steam/bronze/side.png`. The block model is the LV casing cube with the
   front overlay — the same hull emulation as the port's other machines.
 
+## The five simple steam machines — extractor, compressor, forge hammer, furnace, rock crusher (`tools/assemble_steam_machines.py`)
+
+GTM's `registerSimpleSteamMachines` five (`GTMachines.java`, via
+`GTMachineUtils.registerSimpleSteamMachines` — `rotationState(ALL)`, the ×2
+`recipeModifier`, the back vent, the `block/machines/<name>` hull model and the 16-bucket
+`IO.IN` steam tank, all shared with the macerator and the alloy smelter), lang names
+"Low Pressure Steam Extractor/Compressor/Forge Hammer/Furnace/Rock Crusher" from the jar:
+
+- **Runtime**: one shared `SimpleSteamMachine` tick in `src/runtime.rs` — one input and
+  one output slot (every recipe on the three tables is `(1,1)`), the 16,000 mB
+  input-only tank, 1 mB of steam per EU at low pressure, the doubled duration. The
+  recipe lookup is **machine-keyed** (`simple_steam_recipe(machine, input)`): GTM's
+  machines each run their own recipe type, so the furnace's and the rock crusher's
+  empty tables match nothing an input of another machine's table would. (A first cut
+  keyed on the input alone let the furnace process the compressor's sand — caught in
+  game during verification, fixed, regression-tested.)
+- **Recipe tables**, all from GTM's own `VanillaStandardRecipes` entries: the
+  extractor's 25 flower-to-dye recipes at the type's 400-tick, 2-EU default (doubled to
+  800 ticks, 2 mB a tick); the compressor's 11 vanilla compressing recipes at 300 ticks
+  (the snowball one 200), doubled to 600 and 400; the forge hammer's two vanilla
+  entries (dripstone block → 4 pointed dripstone 600, hay block → 9 wheat 400). The
+  **furnace's table is empty** — GTM registers nothing to `FURNACE_RECIPES`, whose type
+  maps the vanilla `RecipeType.SMELTING` map the port does not carry — and the **rock
+  crusher's is empty**: its 15 `MiscRecipeLoader` entries are `notConsumable` +
+  `fluidA`/`fluidB` stone recipes that do not fit an item-in, item-out model. GTM
+  recipes needing out-of-slice items (plates, dusts, the ore line) are skipped.
+- **Crafting recipes**: GTM's five `steam_<name>_bronze` entries
+  (`MetaTileEntityLoader`), all on items this slice carries — the extractor `XXX / PMG /
+  XXX`, the compressor `XXX / PMP / XXX`, the forge hammer `XPX / XMX / XAX` and the
+  rock crusher `PXP / XMX / DXD` on the bronze hull, the furnace `XXX / XMX / XFX` on
+  the bricked bronze hull; the piston symbol is GT's `#gtceu:pistons` tag.
+- **Textures**: ten front overlays carried from the jar
+  (`block/machines/<name>/overlay_front{,_active}.png`). The jar carries a top overlay
+  (`overlay_top{,_active}.png`) for exactly the extractor and the compressor, so those
+  two models keep the mixer's up-overlay element; the forge hammer, the furnace and the
+  rock crusher have none, so their models drop it and keep the LV casing's top face, as
+  the alloy smelter's does.
+- **Right-click** rejects inputs with no recipe on the machine's table, as the
+  macerator's does — so the furnace and the rock crusher refuse everything.
+
 ## Written by `tools/assemble_content.py`
 
 | File | Rewritten from | Note |

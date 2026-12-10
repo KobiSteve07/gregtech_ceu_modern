@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "X": "gtceu:bronze_pipe_small_fluid",
+    "P": "#gtceu:pistons",
+    "M": "gtceu:bronze_hull",
+    "A": "minecraft:anvil"
+  },
+  "pattern": [
+    "XPX",
+    "XMX",
+    "XAX"
+  ],
+  "result": {
+    "id": "gtceu:lp_steam_forge_hammer"
+  }
+}
