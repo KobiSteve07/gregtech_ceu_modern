@@ -76,11 +76,11 @@ def remove(rel: str) -> None:
         print("removed", rel)
 
 
-def tint_side(jar: zipfile.ZipFile) -> bytes:
-    """The jar's grey pipe-side texture with GT bronze multiplied in."""
+def tint_src(jar: zipfile.ZipFile, src: str) -> bytes:
+    """A jar grey pipe sprite with GT bronze multiplied in, `src * c >> 8`."""
     from PIL import Image
 
-    img = Image.open(io.BytesIO(jar.read("assets/gtceu/textures/block/pipe/pipe_side.png")))
+    img = Image.open(io.BytesIO(jar.read(src)))
     img = img.convert("RGBA")
     px = img.load()
     for y in range(img.height):
@@ -90,6 +90,11 @@ def tint_side(jar: zipfile.ZipFile) -> bytes:
     buf = io.BytesIO()
     img.save(buf, format="PNG")
     return buf.getvalue()
+
+
+def tint_side(jar: zipfile.ZipFile) -> bytes:
+    """The block-side sprite, [`tint_src`] on the jar's `pipe_side.png`."""
+    return tint_src(jar, "assets/gtceu/textures/block/pipe/pipe_side.png")
 
 
 ALL_FACES = ("down", "up", "north", "south", "west", "east")
@@ -115,9 +120,16 @@ def _box(faces: dict, frm: tuple, to: tuple) -> dict:
 
 
 def core_model(c: int) -> dict:
-    """The pipe's centre cube, `c`..`16-c`, present in every state."""
+    """The pipe's centre cube, `c`..`16-c`, present in every state.
+
+    No `cullface` on any face: a pipe face must never disappear because a
+    neighbour block sits against it (the engine's cullface hid faces the
+    player reported missing); a full neighbour hides the face anyway, and
+    the pipe's own faces are inset or meet another pipe, so drawing them
+    always costs nothing but hidden overdraw.
+    """
     lo, hi = c, 16 - c
-    faces = {name: {"cullface": name, "texture": "#pipe"} for name in ALL_FACES}
+    faces = {name: {"texture": "#pipe"} for name in ALL_FACES}
     return _box(faces, (lo, lo, lo), (hi, hi, hi))
 
 
@@ -135,9 +147,12 @@ def arm_box(c: int, direction: str) -> tuple:
 
 
 def arm_model(c: int, direction: str) -> dict:
-    """One arm tube, drawn only where the blockstate joins that side."""
+    """One arm tube, drawn only where the blockstate joins that side.
+
+    Four-sided like the core: no `cullface` (see [`core_model`]).
+    """
     frm, to = arm_box(c, direction)
-    faces = {name: {"cullface": name, "texture": "#pipe"} for name in ARM_SIDES[direction]}
+    faces = {name: {"texture": "#pipe"} for name in ARM_SIDES[direction]}
     return _box(faces, frm, to)
 
 
@@ -169,6 +184,21 @@ def main() -> None:
     with open(side, "wb") as fh:
         fh.write(tint_side(jar))
     print("wrote assets/gtceu/textures/block/pipe/bronze_pipe_side.png")
+
+    # -- the item sprites: both tiers on one bake ---------------------------
+    # The steam increment baked the small pipe's item from `pipe_small_in.png`
+    # with the port bronze; the normal pipe's item had been baked ad hoc with
+    # a different tint, so the two tiers' items disagreed in colour. Both come
+    # from here now, on the same constant as the block side and the machines.
+    for tier, src in (
+        ("small", "assets/gtceu/textures/block/pipe/pipe_small_in.png"),
+        ("normal", "assets/gtceu/textures/block/pipe/pipe_normal_in.png"),
+    ):
+        item = os.path.join(REPO, f"assets/gtceu/textures/item/bronze_pipe_{tier}_fluid.png")
+        os.makedirs(os.path.dirname(item), exist_ok=True)
+        with open(item, "wb") as fh:
+            fh.write(tint_src(jar, src))
+        print(f"wrote assets/gtceu/textures/item/bronze_pipe_{tier}_fluid.png")
 
     for name, (_size, c) in PIPES.items():
         # -- the block: a PipeBlock on the chorus template, joining the pipes --

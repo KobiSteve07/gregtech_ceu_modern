@@ -204,6 +204,33 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
    starts at 0, so every pipe passes on the same ticks. The cadence (every 5) and the
    half-capacity ceiling are GT's; only the random phase is not.
 
+## Judgments on reported observations (2026-12-11)
+
+- **The two pipe tiers disagreed in colour** (reported): the steam increment baked the
+  small pipe's item sprite with the port bronze while the normal pipe's item had been
+  baked ad hoc with a different tint. `tools/assemble_pipes.py` now bakes **both** item
+  sprites from the jar's grey in-sprites on the one constant, so the small item, the
+  normal item and the block side share a palette (verified pixel-for-pixel: the same
+  bronze-red family in all three).
+- **A pipe face went missing against a neighbour block** (reported): the engine's
+  `cullface` was the only mechanism that could hide a pipe face because of a neighbour,
+  so it is gone from every core and arm face. A full neighbour hides the face anyway and
+  the pipe's own faces are inset or meet another pipe, so drawing them always costs only
+  hidden overdraw; nothing else about the geometry changed.
+- **Grass under a pipe "turns to dirt over time"** (reported; not reproducible here, and
+  no such rule exists to carry it): the engine's random tick dispatches crops, bamboo,
+  beetroot, cactus, chorus flowers, cocoa, budding amethyst, farmland and portals
+  (`tick.rs` `random_tick_block`); the `Grass` class appears in the engine only for bone
+  meal, and the chorus template's own tick (`chorus_flower_random_tick`) grows chorus
+  upward while its survival rules remove unsupported chorus — neither touches the block
+  under anything. A world scan agrees: the one grass block with a pipe on it
+  (`15,67,15`) was still grass after two game sessions, and the pipe-on-dirt controls
+  stayed dirt. The port's own lever is already set: `occludes: false` lets light and
+  occlusion pass the pipe as they pass leaves. If a patch turns to dirt again, the
+  coordinates would locate it — until then this reads as an engine gap to report upstream
+  (vanilla would let grass spread under a non-opaque cover), not a port defect, and the
+  pipe's template is not implicated.
+
 ## Upstream defects fixed
 
 None found. The one inconsistency worth noting is not a defect: `OreRecipeHandler` calls

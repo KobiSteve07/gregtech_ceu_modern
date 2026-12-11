@@ -3,27 +3,21 @@
     {
       "faces": {
         "down": {
-          "cullface": "down",
           "texture": "#pipe"
         },
         "up": {
-          "cullface": "up",
           "texture": "#pipe"
         },
         "north": {
-          "cullface": "north",
           "texture": "#pipe"
         },
         "south": {
-          "cullface": "south",
           "texture": "#pipe"
         },
         "west": {
-          "cullface": "west",
           "texture": "#pipe"
         },
         "east": {
-          "cullface": "east",
           "texture": "#pipe"
         }
       },

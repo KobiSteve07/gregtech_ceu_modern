@@ -557,3 +557,29 @@ Operational lessons from this pass:
   the same breath as the screenshot; an underground pit at night reads as a black frame.
 - **`tp` does not grant flight** in this build: a teleport to y=71.5 falls to the pit
   floor; check `state`'s `position` before trusting a viewpoint.
+
+## 17. One bake, no cullface, and the grass question (2026-12-11)
+
+The three follow-up reports, and what each turned out to be:
+
+- **The tiers' colours**: the normal pipe's item sprite had been baked ad hoc with a
+  different tint than the small pipe's and the block side's. `tools/assemble_pipes.py`
+  now bakes both item sprites from the jar's grey in-sprites on the one bronze constant;
+  the three PNGs share a palette pixel-for-pixel (the same bronze-red family in all
+  three, `collections.Counter` over the pixels).
+- **Faces against neighbours**: `cullface` is gone from every core and arm face — the
+  engine's cullface was the only mechanism that could hide a pipe face because of a
+  neighbour block, and with it the reported "face disappears against the block" cannot
+  occur. Full neighbours hide the face anyway; the rebuild loaded clean.
+- **Grass under the pipe**: reported as "the pipe acts as a normal block, the grass block
+  directly under it turns into dirt over time", then as a chorus-template suspicion.
+  Neither holds in this engine: the random tick dispatches crops, bamboo, beetroot,
+  cactus, chorus flowers, cocoa, budding amethyst, farmland and portals only
+  (`tick.rs` `random_tick_block`); the `Grass` class appears in the engine only for bone
+  meal; the chorus template's own tick grows chorus upward and its survival rules remove
+  unsupported chorus — nothing converts the block under anything. The world scan agrees
+  with the code: the one grass block with a pipe on it (`15,67,15`) was still grass after
+  two game sessions while the pipe-on-dirt controls stayed dirt. Recorded in `notes.md`
+  as unreproducible here; if a patch turns to dirt again, its coordinates would locate
+  it, and the port's lever (`occludes: false`, light passes as through leaves) is already
+  set. The chorus template is not implicated.
