@@ -53,13 +53,13 @@ remote is read-only for the authenticated account:
   **KobiSteve07**, whose permission there is **READ** — no push, no release, no fork
   membership. The remote carries `main` only; the port lives on the local `sunrise`
   branch and has never been pushed.
-- Prepared: the local tag **`gtceu-0.3.0-pre.1`** on the UI increment (the version step
-  is a proposal — the port adds five increments over `gtceu-0.2.1`: tools, alloys, the
-  steam tier, the five simple steam machines, the machine UIs), the artifact
-  `target/sunrise-mod/gtceu.smod` (sha256 `cfa2d448…46b79`, 337,306 bytes — rebuild
-  after any code change; the hash belongs to the tag's tree only if nothing changes),
-  and the release shape the repo already uses (tag `gtceu-x.y.z`, title `gtceu x.y.z
-  (…)`, one package asset).
+- Prepared: the local tag **`gtceu-0.3.0-pre.1`** on the pipe increment (the version
+  step is a proposal — the port adds six increments over `gtceu-0.2.1`: tools, alloys,
+  the steam tier, the five simple steam machines, the machine UIs, the bronze fluid
+  pipes), the artifact `target/sunrise-mod/gtceu.smod` (sha256 `b28738c0…a3b6b`,
+  353,626 bytes — rebuild after any code change; the hash belongs to the tag's tree
+  only if nothing changes), and the release shape the repo already uses (tag
+  `gtceu-x.y.z`, title `gtceu x.y.z (…)`, one package asset).
 - To publish, once write access exists (a fork under KobiSteve07, or AdLf0208 adding
   the account as a collaborator — **ask before creating a public fork**):
 
@@ -69,9 +69,9 @@ remote is read-only for the authenticated account:
     -R <owner>/gregtech_ceu_modern --prerelease \
     --title "gtceu 0.3.0-pre.1 (Sunrise port)" \
     --notes "The Sunrise-engine port: boiler, turbine, macerator, mixer, the LP steam
-    machines and the five simple steam machines, the hand tools and the bronze chain,
-    and machine screens for the ten slot-bearing machines. Content per CONTENT.md,
-    verification per VALIDATION.md §8-14."
+    machines and the five simple steam machines, the bronze fluid pipes, the hand
+    tools and the bronze chain, and machine screens for the ten slot-bearing
+    machines. Content per CONTENT.md, verification per VALIDATION.md §8-15."
   ```
 
 ## Licence
