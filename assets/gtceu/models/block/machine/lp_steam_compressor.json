@@ -114,7 +114,7 @@
     "north": "gtceu:block/machines/compressor/overlay_front",
     "particle": "gtceu:block/casings/steam/bricked_bronze/side",
     "side": "gtceu:block/casings/steam/bricked_bronze/side",
-    "top": "gtceu:block/casings/voltage/lv/top",
+    "top": "gtceu:block/casings/steam/bricked_bronze/top",
     "up": "gtceu:block/machines/compressor/overlay_top",
     "east": "gtceu:block/machines/compressor/overlay_side",
     "west": "gtceu:block/machines/compressor/overlay_side"

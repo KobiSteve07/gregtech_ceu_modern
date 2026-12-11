@@ -194,6 +194,7 @@ def main() -> None:
             for key, part in (
                 ("bottom", "bottom"),
                 ("side", "side"),
+                ("top", "top"),
                 ("particle", "side"),
             ):
                 tex[key] = f"gtceu:block/casings/steam/bricked_bronze/{part}"

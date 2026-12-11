@@ -620,3 +620,10 @@ and screenshots worked, and the offscreen game paused on lost focus mid-verifica
 (`resume` cleared it); the wide daylight shots above were taken after both. The flat
 -looking plate and the banded faces in early shots are camera angles on the machines'
 own top and side overlays at the pit rim, not missing geometry.
+
+The first face pass missed the base cube's own top face: the hull loop set `bottom`,
+`side` and `particle` but left `top` on the grey LV casing, and because the jar's top
+overlays are mostly transparent (156 of 256 pixels on the macerator's), the grey showed
+through them too. The loop carries `top` now; in game the bronze machines' tops read
+bricked bronze with the jar's grille over them, and the only grey tops left are the
+electric machines', which GT gives them.
