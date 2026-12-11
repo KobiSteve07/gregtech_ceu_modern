@@ -11,14 +11,17 @@ pipe blocks themselves, one id per pipe, and records the merge as a deviation.
 
 What the increment writes, per pipe (small and normal):
 
-- the block declaration (no block properties: a pipe has no facing and no
-  status; iron-block hardness 5 and resistance 6, as GTM's iron-block start),
-- a one-variant blockstate and a three-box cross model — GTM's pipe model is
-  a dynamic shape with per-connection arms; the port's pipe connects to every
-  adjacent handler and pipe, so the always-armed cross is the shape it always
-  shows. The small pipe's arms are GT's 0.375 thickness (blocks 5..11), the
-  normal's 0.5 (4..12); the texture is the jar's grey `block/pipe/pipe_side.png`
-  with GT bronze multiplied in, `src * c >> 8`, the same bake as the item's.
+- the block declaration — a `PipeBlock` on the `minecraft:chorus_plant` template,
+  joining `#gtceu:fluid_pipes` (iron-block hardness 5 and resistance 6, as GTM's
+  iron-block start), with `occludes: false` so a pipe never hides its neighbours'
+  faces and a `thickness` for its outline and collision;
+- a multipart blockstate and a core-plus-arms model set — GTM's pipe model is a
+  dynamic shape with per-connection arms; the chorus template gives the pipe its
+  six side properties, the engine joins each to a neighbouring pipe, and the
+  blockstate applies one arm model per joined side over an always-present core.
+  The small pipe's arms are GT's 0.375 thickness (blocks 5..11), the normal's
+  0.5 (4..12); the texture is the jar's grey `block/pipe/pipe_side.png` with GT
+  bronze multiplied in, `src * c >> 8`, the same bake as the item's.
 - the loot table (the pipe drops itself — GTM's `noLootTable` returns the
   material through the material system, which this port does not carry),
 - the crafting recipes, GTM's own vanilla fallbacks from `PipeRecipeHandler`
@@ -89,28 +92,72 @@ def tint_side(jar: zipfile.ZipFile) -> bytes:
     return buf.getvalue()
 
 
-def cross_model(c: int) -> dict:
-    """The three-box cross: one full-length arm per axis, `c`..`16-c` thick."""
-    lo, hi = c, 16 - c
-    arms = [
-        ((0, lo, lo), (16, hi, hi)),
-        ((lo, 0, lo), (hi, 16, hi)),
-        ((lo, lo, 0), (hi, hi, 16)),
-    ]
-    faces = {}
-    for name, cull in (
-        ("down", "down"),
-        ("up", "up"),
-        ("north", "north"),
-        ("south", "south"),
-        ("west", "west"),
-        ("east", "east"),
-    ):
-        faces[name] = {"cullface": cull, "texture": "#pipe"}
+ALL_FACES = ("down", "up", "north", "south", "west", "east")
+
+# The four side faces of each arm tube; the two caps (the face the arm joins and
+# the one buried in the core) are left off so a joined pair meets without a
+# duplicated face and the core closes the inner end.
+ARM_SIDES = {
+    "north": ("west", "east", "up", "down"),
+    "south": ("west", "east", "up", "down"),
+    "west": ("north", "south", "up", "down"),
+    "east": ("north", "south", "up", "down"),
+    "down": ("north", "south", "west", "east"),
+    "up": ("north", "south", "west", "east"),
+}
+
+
+def _box(faces: dict, frm: tuple, to: tuple) -> dict:
     return {
-        "elements": [{"faces": dict(faces), "from": list(a), "to": list(b)} for a, b in arms],
+        "elements": [{"faces": faces, "from": list(frm), "to": list(to)}],
         "textures": {"pipe": "gtceu:block/pipe/bronze_pipe_side"},
     }
+
+
+def core_model(c: int) -> dict:
+    """The pipe's centre cube, `c`..`16-c`, present in every state."""
+    lo, hi = c, 16 - c
+    faces = {name: {"cullface": name, "texture": "#pipe"} for name in ALL_FACES}
+    return _box(faces, (lo, lo, lo), (hi, hi, hi))
+
+
+def arm_box(c: int, direction: str) -> tuple:
+    """The arm's box: from the core's edge on `direction` out to that face."""
+    lo, hi = c, 16 - c
+    return {
+        "north": ((lo, lo, 0), (hi, hi, lo)),
+        "south": ((lo, lo, hi), (hi, hi, 16)),
+        "west": ((0, lo, lo), (lo, hi, hi)),
+        "east": ((hi, lo, lo), (16, hi, hi)),
+        "down": ((lo, 0, lo), (hi, lo, hi)),
+        "up": ((lo, hi, lo), (hi, 16, hi)),
+    }[direction]
+
+
+def arm_model(c: int, direction: str) -> dict:
+    """One arm tube, drawn only where the blockstate joins that side."""
+    frm, to = arm_box(c, direction)
+    faces = {name: {"cullface": name, "texture": "#pipe"} for name in ARM_SIDES[direction]}
+    return _box(faces, frm, to)
+
+
+def pipe_blockstate(name: str) -> dict:
+    """The multipart blockstate: the core always, one arm per joined side.
+
+    The chorus-plant template gives the pipe its six side properties, which the
+    engine keeps joined to each neighbouring pipe; each arm applies on its side.
+    Vanilla multipart schema: a condition under "when", the model under "apply"
+    (sunrise-assets blockstate.rs requires "apply.model" on every entry).
+    """
+    parts = [{"apply": {"model": f"gtceu:block/pipe/{name}_core"}}]
+    parts += [
+        {
+            "when": {direction: True},
+            "apply": {"model": f"gtceu:block/pipe/{name}_{direction}"},
+        }
+        for direction in ALL_FACES
+    ]
+    return {"multipart": parts}
 
 
 def main() -> None:
@@ -124,31 +171,41 @@ def main() -> None:
     print("wrote assets/gtceu/textures/block/pipe/bronze_pipe_side.png")
 
     for name, (_size, c) in PIPES.items():
-        # -- the block: no properties, the item generated from it -----------
+        # -- the block: a PipeBlock on the chorus template, joining the pipes --
         write_json(
             f"data/gtceu/sunrise/block/{name}.json",
             {
                 "default_state": {},
                 "item": True,
+                "template": "minecraft:chorus_plant",
+                "connects_to": "#gtceu:fluid_pipes",
+                "thickness": 16 - 2 * c,
                 "properties": {
                     "explosion_resistance": 6.0,
                     "hardness": 5.0,
                     "requires_tool": True,
                     "sounds": "minecraft:iron_block",
+                    "occludes": False,
                 },
-                "template": "minecraft:stone",
             },
         )
         # The data-side item declaration goes: the block's `"item": true`
         # generates the item, as it does for the machines.
         remove(f"data/gtceu/sunrise/item/{name}.json")
 
-        # -- the blockstate: one variant, the cross --------------------------
+        # -- the blockstate: multipart, the core plus one arm per joined side --
         write_json(
             f"assets/gtceu/blockstates/{name}.json",
-            {"variants": {"": {"model": f"gtceu:block/pipe/{name}"}}},
+            pipe_blockstate(name),
         )
-        write_json(f"assets/gtceu/models/block/pipe/{name}.json", cross_model(c))
+        write_json(f"assets/gtceu/models/block/pipe/{name}_core.json", core_model(c))
+        for direction in ALL_FACES:
+            write_json(
+                f"assets/gtceu/models/block/pipe/{name}_{direction}.json",
+                arm_model(c, direction),
+            )
+        # The retired always-armed cross is replaced by the core + arms.
+        remove(f"assets/gtceu/models/block/pipe/{name}.json")
 
         # -- the loot: the pipe drops itself ---------------------------------
         write_json(
@@ -201,6 +258,15 @@ def main() -> None:
     write_json(
         "data/gtceu/tags/item/crafting_tools/wrench.json",
         {"replace": False, "values": ["gtceu:bronze_wrench", "gtceu:iron_wrench"]},
+    )
+
+    # -- the block tag the pipes join: each pipe joins the other -------------
+    write_json(
+        "data/gtceu/tags/block/fluid_pipes.json",
+        {
+            "replace": False,
+            "values": ["gtceu:bronze_pipe_small_fluid", "gtceu:bronze_pipe_normal_fluid"],
+        },
     )
 
     # -- the lang: the blocks wear the items' names --------------------------

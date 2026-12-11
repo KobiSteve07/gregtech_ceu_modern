@@ -126,8 +126,10 @@ steam into the turbine, the steam macerator, the alloy smelter and the five simp
 machines, the turbine pushes EU into the macerator and the mixer — which is how GT
 behaves with no conduit. The **fluid-pipe increment** adds the conduit GT uses: a boiler
 fills an adjacent pipe, and a pipe passes the fluid on to the next pipe or a steam-input
-machine, so steam reaches machines that do not touch the boiler (the port's pipe is always
-armed — it connects to every adjacent handler and pipe, so it has no connection states).
+machine, so steam reaches machines that do not touch the boiler. The pipes carry the
+engine's connection system (`connects_to: "#gtceu:fluid_pipes"` on the chorus template):
+they join to each other and draw one arm per joined side, while flow to machines stays
+the adjacency scan's business.
 This jar still has no **cable** blockstate in the slice's reach, so EU stays direct-adjacency.
 
 **Out (gaps, stated as gaps)**
@@ -135,8 +137,8 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
 - **Everything else GT has**: 1,555 of the 1,556 blockstates, the other 2,700 items, the
   multiblocks (large boilers, the large turbine, EBF, distillation tower…), **cables** and
   the **other pipes** (the tiers and materials beyond the two bronze fluid pipes, the
-  connection states, the shutters and covers, the hazards, the multi-pipes — the bronze
-  fluid pipes themselves are in, above), covers, tools, circuits, the material system
+  shutters and covers, the hazards, the multi-pipes — the bronze fluid pipes themselves
+  are in, above, connection states included), covers, tools, circuits, the material system
   (dusts, ingots, plates, fluids), worldgen and ore veins, the recycler/rotor-decomposition
   recipes (`MaceratorLogic`), the rest of the steam machines (the LP/HP miners… — the
   furnace's and the rock crusher's empty recipe tables above included), the LV/MV/HV tiers
@@ -190,11 +192,13 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
    `gtceu:bronze_pipe_small_fluid` / `gtceu:bronze_pipe_normal_fluid` as ingredient ids,
    so those two ids are the pipe blocks themselves — one id per pipe, the data-side item
    declaration dropped and the item generated from the block's `"item": true`.
-8. **The pipe model is an always-armed three-box cross.** GTM's pipe model is a dynamic
-   shape whose arms appear per connection; the port's pipe connects to every adjacent
-   handler and pipe, so the cross (small 5..11, normal 4..12 thick) is the shape it
-   always shows. GT's connection states, per-connection arms, shutters, covers, hazards
-   and multi-pipes are gaps (above).
+8. **The pipe joins only pipes, visually.** GTM's pipe model is a dynamic shape whose
+   arms appear per connection; the port's pipes join through the engine's `connects_to`
+   to the `#gtceu:fluid_pipes` tag and draw one arm per joined side (multipart blockstate:
+   core cube plus arms, small 5..11, normal 4..12 thick). A pipe against a machine shows
+   no arm even though flow reaches the machine — the connection states are pipe-to-pipe
+   only, where GT's own states are pipe-to-pipe too; shutters, covers, hazards and
+   multi-pipes remain gaps (above).
 9. **The pipe has no per-pipe export phase.** GTM offsets each pipe's five-tick cycle by
    a random `RNG.nextInt(20)` so a long line does not synchronise; the port's `pipe_ticks`
    starts at 0, so every pipe passes on the same ticks. The cadence (every 5) and the

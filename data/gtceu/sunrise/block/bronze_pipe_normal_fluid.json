@@ -1,11 +1,14 @@
 {
   "default_state": {},
   "item": true,
+  "template": "minecraft:chorus_plant",
+  "connects_to": "#gtceu:fluid_pipes",
+  "thickness": 8,
   "properties": {
     "explosion_resistance": 6.0,
     "hardness": 5.0,
     "requires_tool": true,
-    "sounds": "minecraft:iron_block"
-  },
-  "template": "minecraft:stone"
+    "sounds": "minecraft:iron_block",
+    "occludes": false
+  }
 }

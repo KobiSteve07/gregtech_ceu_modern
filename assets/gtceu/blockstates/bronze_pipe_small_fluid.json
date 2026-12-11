@@ -1,7 +1,57 @@
 {
-  "variants": {
-    "": {
-      "model": "gtceu:block/pipe/bronze_pipe_small_fluid"
+  "multipart": [
+    {
+      "apply": {
+        "model": "gtceu:block/pipe/bronze_pipe_small_fluid_core"
+      }
+    },
+    {
+      "when": {
+        "down": true
+      },
+      "apply": {
+        "model": "gtceu:block/pipe/bronze_pipe_small_fluid_down"
+      }
+    },
+    {
+      "when": {
+        "up": true
+      },
+      "apply": {
+        "model": "gtceu:block/pipe/bronze_pipe_small_fluid_up"
+      }
+    },
+    {
+      "when": {
+        "north": true
+      },
+      "apply": {
+        "model": "gtceu:block/pipe/bronze_pipe_small_fluid_north"
+      }
+    },
+    {
+      "when": {
+        "south": true
+      },
+      "apply": {
+        "model": "gtceu:block/pipe/bronze_pipe_small_fluid_south"
+      }
+    },
+    {
+      "when": {
+        "west": true
+      },
+      "apply": {
+        "model": "gtceu:block/pipe/bronze_pipe_small_fluid_west"
+      }
+    },
+    {
+      "when": {
+        "east": true
+      },
+      "apply": {
+        "model": "gtceu:block/pipe/bronze_pipe_small_fluid_east"
+      }
     }
-  }
+  ]
 }

@@ -508,3 +508,52 @@ Operational lessons from this pass:
   with `day_time` frozen while `uptime` climbs — every reading identical until `$CTL
   resume` brought the ticks back. Check `day_time` advances before trusting a "nothing
   changed" result.
+
+## 16. The pipe connections, the pipe looks and the boiler's water input (2026-12-11)
+
+The two player-reported faults, fixed and re-verified in game: the pipes had no neighbour
+detection (their texture showed them attached to all surrounding blocks, culled the
+neighbours' faces) and the boiler had no water input (no slot, and right-clicking with
+anything — fuel included — did nothing sensible).
+
+- **The connections, read back**: after a place or a neighbour update the line reads
+  `[9,68,1]` south+up, `[9,68,2]` north+south, `[9,68,3]` north only and `[9,69,1]` down
+  only — six side properties from the chorus template, joined through
+  `connects_to: "#gtceu:fluid_pipes"`. The boiler at 9,68,0 is never a connection
+  (the tag holds pipes only) while steam still flows into it as a target. The states
+  survived a world reload unchanged.
+- **The looks, in daylight**: a screenshot from the pit shows arms only on the joined
+  sides — `[9,68,3]`'s south end a recessed core face with no arm stub, the vertical arm
+  present only between `[9,68,1]` and `[9,69,1]` — and the dirt walls and the boiler face
+  behind the line draw normally (nothing culled, `properties.occludes: false`).
+- **The multipart schema trap**: the first generated blockstate put the conditions under
+  `apply` and the model at the entry level. The engine's parser
+  (`sunrise-assets/src/blockstate.rs`: every selector needs an `apply` carrying a
+  `model`) refused the whole file, and an unpicked state "draws no model" — the pipes
+  rendered as nothing but their selection outline, which is what the first screenshot
+  showed. `tools/assemble_pipes.py` now writes the vanilla form
+  (`{"when": {...}, "apply": {"model": ...}}`); rebuilt, reinstalled, re-shot. Note
+  `cargo sunrise-mod check` did **not** catch it: it validates the references it can
+  parse, and this file's `apply` held none.
+- **The boiler's water input, in game**: right-click with a water bucket (survival)
+  swapped the held stack water bucket → bucket; the cold boiler survived the fill (the
+  dry flag only latches at or above 100 °C); the boiler menu's middle (water) gauge shows
+  the blue 1000 mB sliver at the bottom of its well; right-click with coal opens the menu
+  and inserts nothing (fuel goes in the fuel slot the tick reads).
+- **The explosion is upstream's, proved the hard way**: refilling the burned-dry boiler
+  from the previous session exploded it on the next steam step — `hasNoWater &&
+  hasDrainedWater → doExplosion(2.0f)` (`api/machine/steam/SteamBoilerMachine.java:
+  192-231`), power 2.0 the port's `EXPLOSION_POWER` — taking the boiler and the machines
+  beside it. The rig was restored (fresh boiler at 9,68,0, both pipes) and the cold fill
+  re-verified. Water goes in **before** lighting, or the boiler is allowed to cool first.
+
+Operational lessons from this pass:
+
+- **The creative inventory screen remaps the slot ids**: `click-slot` 9-35 hit the
+  creative grid, not the player inventory, and shuffled a log into the hotbar. Use the
+  survival inventory screen for slot moves, or clear a hotbar slot (`drop`) and `give`
+  into it.
+- **`time 6000` drifts back to night**: the world keeps ticking, so re-set the time in
+  the same breath as the screenshot; an underground pit at night reads as a black frame.
+- **`tp` does not grant flight** in this build: a teleport to y=71.5 falls to the pit
+  floor; check `state`'s `position` before trusting a viewpoint.

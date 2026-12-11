@@ -74,6 +74,10 @@ const PIPE_NORMAL: &str = "gtceu:bronze_pipe_normal_fluid";
 const STEAM: &str = "gtceu:steam";
 const DISTILLED_WATER: &str = "gtceu:distilled_water";
 const WATER: &str = "minecraft:water";
+/// The only bucket the boiler takes: a right click with it fills the water
+/// tank and leaves an empty bucket behind, as GT's solid boiler does.
+const WATER_BUCKET_ITEM: &str = "minecraft:water_bucket";
+const BUCKET_ITEM: &str = "minecraft:bucket";
 /// The blockstate property GT switches on its machines while they work.
 const STATUS: &str = "recipe_logic_status";
 const FACING: &str = "facing";
@@ -654,28 +658,25 @@ impl Hooks for Mod {
         }
         match name.as_str() {
             BOILER => {
-                let burn = fuel_burn_time(host, &held);
-                if burn == 0 {
-                    let id = item_id(host, held.item());
-                    say(host, player, format!("{id} is not a fuel"));
+                // A water bucket fills the boiler's water tank and comes back
+                // empty; every other held item opens the boiler's screen, and
+                // fuel goes in through the screen's fuel slot, as GT's solid
+                // boiler takes no item by hand but its water.
+                if held_id == WATER_BUCKET_ITEM {
+                    let moved = fill_boiler_water(host, level, pos, player, event.click.hand);
+                    if moved > 0 {
+                        say(
+                            host,
+                            player,
+                            format!("Filled the {name} with {moved} mB of water"),
+                        );
+                    } else {
+                        say(host, player, format!("The {name}'s water tank is full"));
+                    }
                     return Flow::Cancel;
                 }
-                let moved = insert(
-                    host,
-                    level,
-                    pos,
-                    BOILER_FUEL,
-                    player,
-                    event.click.hand,
-                    &held,
-                );
-                if moved > 0 {
-                    let id = item_id(host, held.item());
-                    say(
-                        host,
-                        player,
-                        format!("Inserted {id} x{moved} into the {name}"),
-                    );
+                if let Some(entity) = host.block_entity(level, pos) {
+                    let _ = player.open_menu(host, entity);
                 }
             }
             MACERATOR => {
@@ -2561,6 +2562,52 @@ fn take_output(
         let _ = player.give_stack(host, stack);
     }
     format!("gtceu took {id} x{moved}")
+}
+
+/// Fill the boiler's water tank from a held water bucket: up to a bucket's
+/// 1000 mB, as much as the tank's room takes. The bucket comes back empty in
+/// the player's hand (a creative player keeps it, as `insert` keeps creative
+/// stacks). What went in, in mB; 0 when the tank is already full.
+fn fill_boiler_water(
+    host: &mut dyn ServerHost,
+    level: LevelRef,
+    pos: [i32; 3],
+    player: PlayerRef,
+    hand: Hand,
+) -> u32 {
+    let Some(mut data) = entity_data(host, level, pos) else {
+        return 0;
+    };
+    let mut tanks = read_tanks(&data, 2);
+    let room = (WATER_TANK_MB - tank_amount(&tanks, BOILER_WATER, WATER)).max(0);
+    let moved = 1000.min(room) as u32;
+    if moved == 0 {
+        return 0;
+    }
+    let now = tank_amount(&tanks, BOILER_WATER, WATER) + moved as i32;
+    set_tank(&mut tanks, BOILER_WATER, WATER, now);
+    write_tanks(&mut data, &tanks);
+    merge_data(host, level, pos, data);
+    if !player.is_creative(host).unwrap_or(false) {
+        // Swap the water bucket for the empty one it leaves behind, in one
+        // transaction so the tank and the hand cannot disagree.
+        let empty_key = Identifier::parse_namespaced(BUCKET_ITEM)
+            .and_then(|id| host.item_key(&id));
+        if let Some(empty_key) = empty_key {
+            if let Some(empty) = ItemStack::new(empty_key, 1) {
+                let target = ItemPlace::PlayerHand {
+                    player: player.uuid(),
+                    hand,
+                };
+                let resource = ItemResource::of(&empty);
+                let _ = host.transaction(|host, tx| {
+                    let _ = target.exchange(host, tx, &resource, 1);
+                    Ok::<(), ()>(())
+                });
+            }
+        }
+    }
+    moved
 }
 
 /// Fill a machine's input tank from outside (`/gtceu fill`): the pipe a player

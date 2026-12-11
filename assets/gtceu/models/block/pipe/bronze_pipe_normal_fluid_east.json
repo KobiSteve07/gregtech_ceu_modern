@@ -1,0 +1,37 @@
+{
+  "elements": [
+    {
+      "faces": {
+        "north": {
+          "cullface": "north",
+          "texture": "#pipe"
+        },
+        "south": {
+          "cullface": "south",
+          "texture": "#pipe"
+        },
+        "up": {
+          "cullface": "up",
+          "texture": "#pipe"
+        },
+        "down": {
+          "cullface": "down",
+          "texture": "#pipe"
+        }
+      },
+      "from": [
+        12,
+        4,
+        4
+      ],
+      "to": [
+        16,
+        12,
+        12
+      ]
+    }
+  ],
+  "textures": {
+    "pipe": "gtceu:block/pipe/bronze_pipe_side"
+  }
+}

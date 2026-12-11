@@ -23,7 +23,7 @@ own `c:ores/iron` holds).
 | Tree | Files |
 |---|---|
 | `assets/gtceu/blockstates/` | 14 (`iron_ore`, the eleven machines with 8 variants each, the two bronze fluid pipes) |
-| `assets/gtceu/models/block/` | 25 (idle + active for the eleven machines in `machine/`, 1 ore model, the two pipe crosses in `pipe/`) |
+| `assets/gtceu/models/block/` | 37 (idle + active for the eleven machines in `machine/`, 1 ore model, the two pipes' core + six arm models each in `pipe/`) |
 | `assets/gtceu/models/item/` | 70 (32 tools + 6 tool ingredients + 16 material/component forms + 3 hulls + the 11 machine models + the 2 ore forms; the two pipe item forms are among the component forms, baked by the steam increment) |
 | `assets/gtceu/items/` | 70 (26.3 item definitions, one per item) |
 | `assets/gtceu/textures/` | 173 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures, the five-machine increment's 14 — ten front overlays and the extractor's and compressor's four top overlays — and the pipe increment's baked `block/pipe/bronze_pipe_side.png`; see [`SOURCE.md`](SOURCE.md)) |
@@ -228,14 +228,15 @@ The recipes are GTM's own vanilla fallbacks from `PipeRecipeHandler` (the extrud
 routes need the shape extruders this port does not carry): the small pipe is
 `"wXh"` — wrench, `bronze_plate`, hammer — and the normal `"XXX" / "w h"`; the tool
 symbols are GTM's `GTToolType` tags, so the increment adds the `#gtceu:crafting_tools/
-wrench` tag beside the port's hammer tag. The model is a three-box cross, always
-armed (the port's pipe connects to every adjacent handler and pipe, so the cross is
-the shape it always shows): the small pipe's arms are GT's 0.375 thickness (blocks
-5..11), the normal's 0.5 (4..12); the texture is the jar's grey `block/pipe/
-pipe_side.png` with GT bronze multiplied in (`src * c >> 8`, the same bake as the
-item's). GT's dynamic per-connection arms, the connection states, the shutters and
-covers, the hazards and the multi-pipes are all gaps, listed in
-[`notes.md`](notes.md).
+wrench` tag beside the port's hammer tag. The model is a vanilla multipart blockstate:
+an always-present core cube plus one arm model per joined side, drawn by the engine's
+six connection properties; the small pipe's arms are GT's 0.375 thickness (blocks 5..11),
+the normal's 0.5 (4..12); the texture is the jar's grey `block/pipe/pipe_side.png` with
+GT bronze multiplied in (`src * c >> 8`, the same bake as the item's). The connections
+themselves are the engine's `connects_to: "#gtceu:fluid_pipes"` on the
+`minecraft:chorus_plant` template with `thickness` and `properties.occludes: false`
+(see the fix increment below). GT's shutters and covers, the hazards and the multi-pipes
+are gaps, listed in [`notes.md`](notes.md).
 
 Verified in game on the full chain — boiler → small pipe → small pipe → forge hammer:
 the hammer's steam tank climbed 0 → 4012 → ~7400 mB while both pipes ran empty
@@ -244,6 +245,36 @@ tank staying 0 (pushed straight on), and feeding the hammer four hay bales proce
 all four into 36 wheat off the pipe-delivered steam. A fresh pipe placed away from
 the line read `received=-1` before any flow reached it (the missing-key default), and
 the line kept flowing on the fixed build.
+
+## The connection and water-input fix increment (2026-12-11)
+
+Two player-reported faults, fixed in place:
+
+- **The pipes' connections.** The first cut drew an always-armed cross and culled
+  whatever stood around it, so a lone pipe looked attached to all six sides and made its
+  neighbours' faces transparent. The pipes now carry the engine's own connection system:
+  the `minecraft:chorus_plant` template with `connects_to: "#gtceu:fluid_pipes"` (the new
+  block tag holding both pipe ids), a top-level `thickness` (small 6, normal 8 — the
+  engine's collision and outline) and `properties.occludes: false`, so nothing around a
+  pipe is culled. The visuals follow the connections: a vanilla multipart blockstate
+  draws the core cube always plus one arm model per joined side (`data/gtceu/tags/block/
+  fluid_pipes.json` drives which), each arm a four-sided tube with the joining cap
+  omitted so a joined pair meets without a duplicated face. A pipe against a machine or
+  the boiler shows no arm there — flow still reaches them (the distribution scan is
+  adjacency-based), but the pipe only *joins* pipes, as GT's own connection states do.
+- **The boiler's water input.** Upstream's boiler takes water through its `IO.IN` fluid
+  handler; a player with a bucket had no way in, and right-clicking with fuel silently
+  did nothing while right-clicking with water opened nothing either. Now a right-click
+  with a water bucket fills the NBT tank (1000 mB per bucket, cap 16000) and swaps to an
+  empty bucket (`ItemPlace::PlayerHand.exchange`, skipped in creative the way the
+  handler's insert is), every other non-bucket right-click opens the boiler menu, and
+  right-click no longer inserts fuel — fuel goes in the menu's fuel slot, which the tick
+  already reads. Pouring water into a *dry, hot* boiler still explodes it, faithfully:
+  `SteamBoilerMachine.updateCurrentTemperature` (`api/machine/steam/SteamBoilerMachine.
+  java:192-231`) sets `hasNoWater` on each steam step that found the tank dry and calls
+  `doExplosion(2.0f)` the moment water returns while it is still at or above 100 °C —
+  verified in game by refilling the burned-dry boiler at 9,68,0 and losing it, both the
+  boiler and the machines beside it, to the blast.
 
 ## What is not there
 
