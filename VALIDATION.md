@@ -467,6 +467,15 @@ boiler `9,68,0` → small pipe `9,68,1` → small pipe `9,68,2` → forge hammer
   fixed build: the boiler (temp 296 and climbing, water draining 16000 → 15678) pushed
   steam through the line and the hammer's tank climbed **0 → 2101 → 5512 mB** with both
   pipes still passing empty.
+- **The recipes, crafted in game**: both pipe recipes were crafted at a table — the
+  small `"wXh"` (wrench + plate + hammer) yielded `bronze_pipe_small_fluid`, the medium
+  `"XXX"`/`"w h"` (3 plates + wrench + hammer) yielded `bronze_pipe_normal_fluid`. The
+  patterns match GTM's `PipeRecipeHandler` vanilla fallbacks, and the tools are consumed
+  as ordinary ingredients: GTM's `VanillaRecipeHelper.addShapedRecipe` defines the `w`/`h`
+  symbols through the same `define` as any ingredient (no `notConsumable`), which is what
+  the engine did (wrench and hammer gone from the grid, one plate per matched cell). A
+  fresh normal pipe placed in open ground read `amount=0/2400 received=-1` — the normal
+  tank is throughput × 20, and the missing-key default holds on both tiers.
 
 How the distribution rides, after this pass:
 
