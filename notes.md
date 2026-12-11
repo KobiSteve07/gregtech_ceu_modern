@@ -44,37 +44,24 @@ stays as a fallback). Operational notes for the Sunrise side, learned the hard w
   dust → 4 bronze dust over 400 ticks at 8 EU/t, off turbine-transferred EU), and smelt
   (dust → ingot). See [`VALIDATION.md`](VALIDATION.md) sections 8-9.
 
-## The GitHub pre-release — prepared, blocked on write access (2026-12-11)
+## The GitHub pre-release — published on the fork (2026-12-11)
 
-The pre-release is prepared locally; publishing it needs a decision, because the one
-remote is read-only for the authenticated account:
+`origin` is `AdLf0208/gregtech_ceu_modern` (public); `gh` is authenticated as
+**KobiSteve07**, whose permission there is **READ** — no push, no release. The user
+approved a public fork instead, so the pre-release went out under it:
 
-- `origin` is `AdLf0208/gregtech_ceu_modern` (public); `gh` is authenticated as
-  **KobiSteve07**, whose permission there is **READ** — no push, no release, no fork
-  membership. The remote carries `main` only; the port lives on the local `sunrise`
-  branch and has never been pushed.
-- Prepared: the local tag **`gtceu-0.3.0-pre.1`** on the pipe increment (the version
-  step is a proposal — the port adds six increments over `gtceu-0.2.1`: tools, alloys,
-  the steam tier, the five simple steam machines, the machine UIs, the bronze fluid
-  pipes), the artifact `target/sunrise-mod/gtceu.smod` (sha256 `94681fc8…4de17`,
-  354,504 bytes — rebuild after any code change; the hash belongs to the tag's tree
-  only if nothing changes, and the archive bundles this `notes.md`, so its hash line
-  necessarily carries the previous build's value — recompute `sha256sum` at release),
-  and the release shape the repo already uses (tag
-  `gtceu-x.y.z`, title `gtceu x.y.z (…)`, one package asset).
-- To publish, once write access exists (a fork under KobiSteve07, or AdLf0208 adding
-  the account as a collaborator — **ask before creating a public fork**):
-
-  ```sh
-  git push origin sunrise gtceu-0.3.0-pre.1        # or: git push <fork> …
-  gh release create gtceu-0.3.0-pre.1 target/sunrise-mod/gtceu.smod \
-    -R <owner>/gregtech_ceu_modern --prerelease \
-    --title "gtceu 0.3.0-pre.1 (Sunrise port)" \
-    --notes "The Sunrise-engine port: boiler, turbine, macerator, mixer, the LP steam
-    machines and the five simple steam machines, the bronze fluid pipes, the hand
-    tools and the bronze chain, and machine screens for the ten slot-bearing
-    machines. Content per CONTENT.md, verification per VALIDATION.md §8-15."
-  ```
+- Fork **`KobiSteve07/gregtech_ceu_modern`** created (`gh repo fork … --clone=false`),
+  added as the remote `fork`; the `sunrise` branch and the tag `gtceu-0.3.0-pre.1`
+  (on `141554b`, the pipe increment plus its docs — the version step is a proposal: the
+  port adds six increments over `gtceu-0.2.1`: tools, alloys, the steam tier, the five
+  simple steam machines, the machine UIs, the bronze fluid pipes) pushed to it.
+- **Published**: <https://github.com/KobiSteve07/gregtech_ceu_modern/releases/tag/gtceu-0.3.0-pre.1>
+  — prerelease, title `gtceu 0.3.0-pre.1 (Sunrise port)`, one asset `gtceu.smod`
+  (354,845 bytes, sha256 `058235e9…da08c`, built from the tag's tree `141554b`; the
+  archive bundles this `notes.md`, so a fresh build's hash always differs from the one
+  recorded here — recompute `sha256sum` after any rebuild).
+- If upstream ever wants the work, `AdLf0208` can pull the fork or be added as a
+  collaborator; nothing here blocks on that.
 
 ## Licence
 
