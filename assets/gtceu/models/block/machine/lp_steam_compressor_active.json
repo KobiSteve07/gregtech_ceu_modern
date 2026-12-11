@@ -49,17 +49,37 @@
             16,
             16
           ]
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#east",
+          "cullface": "east"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#west",
+          "cullface": "west"
         }
       },
       "from": [
-        0.01,
-        0.01,
-        0.01
+        -0.01,
+        -0.01,
+        -0.01
       ],
       "to": [
-        15.99,
-        15.99,
-        15.99
+        16.01,
+        16.01,
+        16.01
       ]
     },
     {
@@ -76,25 +96,27 @@
         }
       },
       "from": [
-        0.02,
-        0.02,
-        0.02
+        -0.02,
+        -0.02,
+        -0.02
       ],
       "to": [
-        15.98,
-        15.98,
-        15.98
+        16.02,
+        16.02,
+        16.02
       ]
     }
   ],
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
   "textures": {
-    "bottom": "gtceu:block/casings/voltage/lv/bottom",
+    "bottom": "gtceu:block/casings/steam/bricked_bronze/bottom",
     "north": "gtceu:block/machines/compressor/overlay_front_active",
-    "particle": "gtceu:block/casings/voltage/lv/side",
-    "side": "gtceu:block/casings/voltage/lv/side",
+    "particle": "gtceu:block/casings/steam/bricked_bronze/side",
+    "side": "gtceu:block/casings/steam/bricked_bronze/side",
     "top": "gtceu:block/casings/voltage/lv/top",
-    "up": "gtceu:block/machines/compressor/overlay_top_active"
+    "up": "gtceu:block/machines/compressor/overlay_top_active",
+    "east": "gtceu:block/machines/compressor/overlay_side_active",
+    "west": "gtceu:block/machines/compressor/overlay_side_active"
   }
 }

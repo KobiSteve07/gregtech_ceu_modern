@@ -25,9 +25,9 @@ The increment is the LP steam macerator, GTM's first workable steam machine:
   through a tiered overlay — so the item model is a cube of the jar's real
   bronze casing texture, `machine_casing_bronze_plated_bricks.png`, an
   emulation recorded in SOURCE.md).
-- The block model reuses the electric macerator's cube (macerator overlays
-  on the LV casing): GT's steam-hull model is not carried, as with the
-  other machines' hull variants.
+- The block model reuses the electric macerator's cube and its front and top
+  overlays, but on GT's bricked-bronze hull — the `casings/steam/bricked_bronze`
+  parent of the jar's own LP steam machine models — not the LV casing.
 """
 
 from __future__ import annotations
@@ -118,6 +118,17 @@ def main() -> None:
     )
     for suffix in ("", "_active"):
         model = json.loads(json.dumps(macerator_model))
+        # GT's own hull for the LP steam macerator: bricked bronze, the
+        # `casings/steam/bricked_bronze` parent of the jar's model — not the
+        # electric macerator's LV casing. The front and top overlays stay.
+        tex = model["textures"]
+        for key, part in (
+            ("bottom", "bottom"),
+            ("side", "side"),
+            ("top", "top"),
+            ("particle", "side"),
+        ):
+            tex[key] = f"gtceu:block/casings/steam/bricked_bronze/{part}"
         write_json(f"assets/gtceu/models/block/machine/{MACHINE}{suffix}.json", model)
     write_json(
         f"assets/gtceu/models/item/{MACHINE}.json",
@@ -177,10 +188,8 @@ def main() -> None:
     )
 
     # -- bronze small fluid pipe --------------------------------------------
-    write_json(
-        "data/gtceu/sunrise/item/bronze_pipe_small_fluid.json",
-        {"template": "minecraft:iron_ingot"},
-    )
+    # No data-side item declaration: the pipe increment (3f026d1) dropped
+    # those and generates the item from the block instead.
     write_json(
         "assets/gtceu/items/bronze_pipe_small_fluid.json",
         {

@@ -13,7 +13,7 @@ names a GT block or item is written here, because GT generates it at runtime:
 - the ore block: GT's `neoforge:composite` ore model becomes a stone cube plus the two
   ore layers it composites;
 - item definitions (`assets/gtceu/items/*.json`, 26.3), item models, the
-  `horizon/block` and `horizon/item` declarations, loot tables, tags and lang.
+  `sunrise/block` and `sunrise/item` declarations, loot tables, tags and lang.
 
 Run it from the port: `python3 tools/assemble_content.py` (or `--check` to verify the
 tree matches the jar without writing).
@@ -25,7 +25,11 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 JAR = ROOT.parents[1] / "ports/_shared/licence-cache/gtceu-1.21.1-7.0.2.jar"
-CONTENT = ROOT / "content"
+if not JAR.is_file():
+    # The licence cache lives on the maintainer's machine; here the same
+    # jar sits where the other assemble scripts look for it.
+    JAR = Path("/tmp/opencode/gtm-7.0.2.jar")
+CONTENT = ROOT
 NS = "gtceu"
 
 # The jar's files that travel byte for byte. Every one is referenced by a model below.
@@ -84,19 +88,19 @@ MODELS = {
         "steam/bricked_bronze/bottom",
         "steam/bricked_bronze/side",
         "steam/bricked_bronze/top",
-        [(-0.01, ["north"])],
+        [(0.01, ["north"])],
     ),
     "lv_steam_turbine": (
         "voltage/lv/bottom",
         "voltage/lv/side",
         "voltage/lv/top",
-        [(-0.01, ["west", "east"])],
+        [(0.01, ["west", "east"])],
     ),
     "lv_macerator": (
         "voltage/lv/bottom",
         "voltage/lv/side",
         "voltage/lv/top",
-        [(-0.01, ["north"]), (-0.02, ["up"])],
+        [(0.01, ["north"]), (0.02, ["up"])],
     ),
 }
 
@@ -227,7 +231,7 @@ def machine_blocks():
             {"model": {"type": "minecraft:model", "model": f"{NS}:item/{name}"}},
         )
         put(
-            f"data/{NS}/horizon/block/{name}.json",
+            f"data/{NS}/sunrise/block/{name}.json",
             {
                 "template": "minecraft:stone",
                 "properties": {
@@ -300,7 +304,7 @@ def ore_block():
     )
     blockstate("iron_ore", f"{NS}:block/iron_ore", facings=False)
     put(
-        f"data/{NS}/horizon/block/iron_ore.json",
+        f"data/{NS}/sunrise/block/iron_ore.json",
         {
             "template": "minecraft:stone",
             "properties": {
@@ -346,7 +350,7 @@ def crushed_item():
         f"assets/{NS}/items/crushed_iron_ore.json",
         {"model": {"type": "minecraft:model", "model": f"{NS}:item/crushed_iron_ore"}},
     )
-    put(f"data/{NS}/horizon/item/crushed_iron_ore.json", {"template": "minecraft:gunpowder"})
+    put(f"data/{NS}/sunrise/item/crushed_iron_ore.json", {"template": "minecraft:gunpowder"})
 
 
 def tags():
@@ -361,22 +365,6 @@ def tags():
         {"values": [f"{NS}:iron_ore", "minecraft:iron_ore"]},
     )
     put("data/c/tags/block/ores.json", {"values": ["#c:ores/iron"]})
-
-
-def manifest():
-    put(
-        "horizon-mod.toml",
-        f"""# Port-owned content mod for the GregTech CEu Modern 7.0.2 slice: the low pressure
-# steam solid boiler, the LV steam turbine and the LV macerator, with the iron ore
-# they work on. Textures are the jar's own assets under LGPL-3.0 (see SOURCE.md).
-id = "{NS}"
-name = "GregTech CEu Modern"
-version = "0.1.0"
-api = "0.2"
-side = "both"
-capabilities = ["registries"]
-""",
-    )
 
 
 def carry(jar, check):
@@ -402,8 +390,12 @@ def main():
     ore_block()
     crushed_item()
     tags()
-    put(f"assets/{NS}/lang/en_us.json", LANG)
-    manifest()
+    # Merge, never overwrite, and keep the insertion order the other
+    # lang writers use (put() would sort the keys and churn the file).
+    lang_path = CONTENT / f"assets/{NS}/lang/en_us.json"
+    lang = json.loads(lang_path.read_text()) if lang_path.is_file() else {}
+    lang.update(LANG)
+    put(f"assets/{NS}/lang/en_us.json", json.dumps(lang, indent=2) + "\n")
     if check:
         stale = [
             str(relative)

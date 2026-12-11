@@ -52,25 +52,25 @@
         }
       },
       "from": [
-        0.01,
-        0.01,
-        0.01
+        -0.01,
+        -0.01,
+        -0.01
       ],
       "to": [
-        15.99,
-        15.99,
-        15.99
+        16.01,
+        16.01,
+        16.01
       ]
     }
   ],
   "parent": "minecraft:block/block",
   "render_type": "minecraft:cutout",
   "textures": {
-    "bottom": "gtceu:block/casings/voltage/lv/bottom",
+    "bottom": "gtceu:block/casings/steam/bricked_bronze/bottom",
     "north": "gtceu:block/machines/forge_hammer/overlay_front",
-    "particle": "gtceu:block/casings/voltage/lv/side",
-    "side": "gtceu:block/casings/voltage/lv/side",
+    "particle": "gtceu:block/casings/steam/bricked_bronze/side",
+    "side": "gtceu:block/casings/steam/bricked_bronze/side",
     "top": "gtceu:block/casings/voltage/lv/top",
-    "up": "gtceu:block/casings/voltage/lv/top"
+    "up": "gtceu:block/casings/steam/bricked_bronze/top"
   }
 }

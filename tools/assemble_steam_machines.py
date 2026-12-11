@@ -40,12 +40,15 @@ GTM registers nothing to `FURNACE_RECIPES` and the rock crusher's 15
 `MiscRecipeLoader` entries are `notConsumable` + fluid-data stone recipes that
 do not fit an item-in, item-out model).
 
-Block models: the LV casing cube with the jar's front overlay, as the port's
-other machines carry it. The jar carries a top overlay for the extractor and
-the compressor (`block/machines/<name>/overlay_top{,_active}.png`), so those
-two models keep the mixer's up-overlay element; the forge hammer, the furnace
-and the rock crusher have none, so their models drop it and keep the LV
-casing's top face, as the alloy smelter's does.
+Block models: GT's bricked-bronze hull — the `casings/steam/bricked_bronze`
+parent of the jar's own LP steam machine models — with the jar's overlays on
+GT's protruding overlay cube (`-0.01..16.01`, the jar's
+`machine/template/sided` shape), so every face draws in front of the hull.
+The jar carries a top overlay for the extractor and the compressor
+(`block/machines/<name>/overlay_top{,_active}.png`) and a side overlay for
+those two as well; the forge hammer, the furnace and the rock crusher have
+neither, so their models drop the up-overlay element and keep the hull's top
+face.
 """
 
 from __future__ import annotations
@@ -57,13 +60,13 @@ import zipfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JAR = "/tmp/opencode/gtm-7.0.2.jar"
 
-# (block suffix, GTM machine name, top overlay in the jar?)
+# (block suffix, GTM machine name, top overlay in the jar?, side overlay?)
 MACHINES = [
-    ("extractor", "extractor", True),
-    ("compressor", "compressor", True),
-    ("forge_hammer", "forge_hammer", False),
-    ("furnace", "furnace", False),
-    ("rock_crusher", "rock_crusher", False),
+    ("extractor", "extractor", True, True),
+    ("compressor", "compressor", True, True),
+    ("forge_hammer", "forge_hammer", False, False),
+    ("furnace", "furnace", False, False),
+    ("rock_crusher", "rock_crusher", False, False),
 ]
 
 # GTM's `steam_<name>_bronze` crafting recipes (MetaTileEntityLoader).
@@ -137,7 +140,7 @@ def main() -> None:
         open(os.path.join(REPO, "assets/gtceu/models/block/machine/lv_mixer.json"))
     )
 
-    for suffix, gtm_name, has_top in MACHINES:
+    for suffix, gtm_name, has_top, has_side in MACHINES:
         machine = f"lp_steam_{suffix}"
 
         # -- block declaration, as the port's other machines carry it --------
@@ -180,29 +183,54 @@ def main() -> None:
                 variants[f"facing={face},recipe_logic_status={status}"] = entry
         write_json(f"assets/gtceu/blockstates/{machine}.json", {"variants": variants})
 
-        # -- block models: the LV casing cube with the machine's front
-        # overlay. The extractor's and the compressor's jars also carry a top
-        # overlay, so those keep the mixer's up-overlay element; the other
-        # three drop it and keep the LV casing's top face.
+        # -- block models: GT's bricked-bronze hull with the machine's
+        # overlays on GT's own protruding cube. The extractor's and the
+        # compressor's jars also carry a top and a side overlay; the other
+        # three drop the up-overlay element and keep the hull's top face.
         for active in (False, True):
             model = json.loads(json.dumps(mixer_model))
             suffix_active = "_active" if active else ""
             tex = model["textures"]
+            for key, part in (
+                ("bottom", "bottom"),
+                ("side", "side"),
+                ("particle", "side"),
+            ):
+                tex[key] = f"gtceu:block/casings/steam/bricked_bronze/{part}"
             tex["north"] = f"gtceu:block/machines/{gtm_name}/overlay_front{suffix_active}"
+            if has_side:
+                # GT draws the side overlays on the same protruding cube as
+                # the front, in the jar's `machine/template/sided` template.
+                for face in ("east", "west"):
+                    model["elements"][1]["faces"][face] = {
+                        "uv": [0, 0, 16, 16],
+                        "texture": f"#{face}",
+                        "cullface": face,
+                    }
+                    tex[face] = (
+                        f"gtceu:block/machines/{gtm_name}/overlay_side{suffix_active}"
+                    )
             if has_top:
                 tex["up"] = f"gtceu:block/machines/{gtm_name}/overlay_top{suffix_active}"
             else:
                 model["elements"] = model["elements"][:2]
-                tex["up"] = "gtceu:block/casings/voltage/lv/top"
+                tex["up"] = "gtceu:block/casings/steam/bricked_bronze/top"
             name = machine + suffix_active
             write_json(f"assets/gtceu/models/block/machine/{name}.json", model)
-            # -- the machine's front (and top) overlays, from the jar -------
-            for part in ("overlay_front", "overlay_top") if has_top else ("overlay_front",):
-                carry(
-                    jar,
-                    f"assets/gtceu/textures/block/machines/{gtm_name}/{part}{suffix_active}.png",
-                    f"assets/gtceu/textures/block/machines/{gtm_name}/{part}{suffix_active}.png",
-                )
+            # -- the machine's overlays, from the jar -------------------------
+            parts = ["overlay_front"]
+            if has_top:
+                parts.append("overlay_top")
+            if has_side:
+                parts.append("overlay_side")
+            for part in parts:
+                png = f"assets/gtceu/textures/block/machines/{gtm_name}/{part}{suffix_active}.png"
+                carry(jar, png, png)
+                # The jar animates the compressor's working side overlay; the
+                # port carries an animation where the jar carries one.
+                mcmeta = png + ".mcmeta"
+                if mcmeta in jar.namelist():
+                    carry(jar, mcmeta, mcmeta)
 
         # -- item model and declaration, as the port's other machines carry --
         write_json(
@@ -253,7 +281,7 @@ def main() -> None:
     lang_path = os.path.join(REPO, "assets/gtceu/lang/en_us.json")
     with open(lang_path, encoding="utf-8") as fh:
         lang = json.load(fh)
-    for suffix, _gtm_name, _has_top in MACHINES:
+    for suffix, _gtm_name, _has_top, _has_side in MACHINES:
         lang[f"block.gtceu.lp_steam_{suffix}"] = (
             f"Low Pressure Steam {suffix.replace('_', ' ').title()}"
         )

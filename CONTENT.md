@@ -26,7 +26,7 @@ own `c:ores/iron` holds).
 | `assets/gtceu/models/block/` | 37 (idle + active for the eleven machines in `machine/`, 1 ore model, the two pipes' core + six arm models each in `pipe/`) |
 | `assets/gtceu/models/item/` | 70 (32 tools + 6 tool ingredients + 16 material/component forms + 3 hulls + the 11 machine models + the 2 ore forms; the two pipe item forms are among the component forms, baked by the steam increment) |
 | `assets/gtceu/items/` | 70 (26.3 item definitions, one per item) |
-| `assets/gtceu/textures/` | 173 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures, the five-machine increment's 14 — ten front overlays and the extractor's and compressor's four top overlays — and the pipe increment's baked `block/pipe/bronze_pipe_side.png`; see [`SOURCE.md`](SOURCE.md)) |
+| `assets/gtceu/textures/` | 177 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures, the five-machine increment's 18 — ten front overlays, the extractor's and compressor's four top overlays and the four side overlays the face increment added, with the jar's animation data for the ones the jar animates — and the pipe increment's baked `block/pipe/bronze_pipe_side.png`; see [`SOURCE.md`](SOURCE.md)) |
 | `assets/gtceu/lang/` | 1 (`en_us.json`, 78 entries) |
 | `data/gtceu/sunrise/block/` | 14 |
 | `data/gtceu/sunrise/item/` | 56 (1 ore + 11 crafting components + 32 tools + 7 tool ingredients + 7 alloy items; the two pipe item declarations are gone — the blocks' `"item": true` generates them) |

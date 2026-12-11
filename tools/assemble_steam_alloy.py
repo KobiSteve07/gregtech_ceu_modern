@@ -133,10 +133,21 @@ def main() -> None:
         # the north overlay.
         model["elements"] = model["elements"][:2]
         tex = model["textures"]
+        # GT's own hull for the LP steam alloy smelter: bricked bronze, the
+        # parent of the jar's `lp_steam_alloy_smelter` model — not the LV
+        # casing. The jar carries no top overlay, so the up face is the
+        # hull's own top.
+        for key, part in (
+            ("bottom", "bottom"),
+            ("side", "side"),
+            ("top", "top"),
+            ("up", "top"),
+            ("particle", "side"),
+        ):
+            tex[key] = f"gtceu:block/casings/steam/bricked_bronze/{part}"
         tex["north"] = (
             f"gtceu:block/machines/alloy_smelter/overlay_front{suffix}"
         )
-        tex["up"] = "gtceu:block/casings/voltage/lv/top"
         write_json(f"assets/gtceu/models/block/machine/{MACHINE}{suffix}.json", model)
     write_json(
         f"assets/gtceu/models/item/{MACHINE}.json",

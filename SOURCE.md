@@ -22,7 +22,7 @@ introduced below.
 
 | Jar path (`assets/gtceu/textures/`) | Why |
 |---|---|
-| `block/casings/steam/bricked_bronze/{bottom,side,top}.png` | the boiler's casing |
+| `block/casings/steam/bricked_bronze/{bottom,side,top}.png` | the boiler's casing, and since the face increment the hull of every LP steam machine |
 | `block/casings/voltage/lv/{bottom,side,top}.png` | the turbine's and the macerator's LV casing |
 | `block/generators/boiler/coal/overlay_front.png` | the boiler's idle front |
 | `block/generators/boiler/coal/overlay_front_active.png` + `.mcmeta` | its working front (animated) |
@@ -30,6 +30,7 @@ introduced below.
 | `block/generators/steam_turbine/overlay_side_active.png` + `.mcmeta` | its working side |
 | `block/machines/macerator/overlay_front.png`, `overlay_top.png` | the macerator's idle front and top |
 | `block/machines/macerator/overlay_front_active.png` + `.mcmeta`, `overlay_top_active.png` + `.mcmeta` | its working front and top |
+| `block/machines/{extractor,compressor}/overlay_side{,_active}.png`, and the compressor's working-side `.mcmeta` | the extractor's and the compressor's idle and working sides, carried by the face increment |
 | `block/material_sets/dull/ore.png`, `ore_layer2.png` | the iron ore block's two layers |
 | `item/material_sets/dull/crushed.png`, `crushed_secondary.png`, `crushed_overlay.png` | crushed iron ore's three layers |
 
@@ -219,10 +220,10 @@ ALLOY_SMELTER_RECIPES)`, lang "Low Pressure Steam Alloy Smelter" from the jar):
 - **Textures**: the machine's front overlays from the jar
   (`block/machines/alloy_smelter/overlay_front{,_active}.png`; the jar carries no top
   overlay for this machine, so the model drops the mixer's up-overlay element and keeps
-  the LV casing's top face), the bricked bronze hull from
-  `block/casings/steam/bricked_bronze/side.png`, and the bronze hull corrected to
-  `block/casings/steam/bronze/side.png`. The block model is the LV casing cube with the
-  front overlay — the same hull emulation as the port's other machines.
+  the hull's own top face), and the bricked bronze hull — the jar's
+  `lp_steam_alloy_smelter` model parents `block/casings/steam/bricked_bronze`, so the
+  face increment put the machine on that hull instead of the LV casing. The block model
+  is the hull cube with the front overlay on GT's protruding overlay cube.
 
 ## The five simple steam machines — extractor, compressor, forge hammer, furnace, rock crusher (`tools/assemble_steam_machines.py`)
 
@@ -257,10 +258,13 @@ GTM's `registerSimpleSteamMachines` five (`GTMachines.java`, via
   the bricked bronze hull; the piston symbol is GT's `#gtceu:pistons` tag.
 - **Textures**: ten front overlays carried from the jar
   (`block/machines/<name>/overlay_front{,_active}.png`). The jar carries a top overlay
-  (`overlay_top{,_active}.png`) for exactly the extractor and the compressor, so those
-  two models keep the mixer's up-overlay element; the forge hammer, the furnace and the
-  rock crusher have none, so their models drop it and keep the LV casing's top face, as
-  the alloy smelter's does.
+  (`overlay_top{,_active}.png`) and a side overlay (`overlay_side{,_active}.png`, the
+  compressor's working side animated, `.mcmeta` carried with it) for exactly the
+  extractor and the compressor, so those two models keep the mixer's up-overlay element
+  and draw the sides on the same protruding cube, in GT's `machine/template/sided`
+  arrangement; the forge hammer, the furnace and the rock crusher have none, so their
+  models drop the up-overlay element and keep the hull's top face. The face increment
+  put all five on the bricked bronze hull the jar parents, not the LV casing.
 - **Right-click** rejects inputs with no recipe on the machine's table, as the
   macerator's does — so the furnace and the rock crusher refuse everything.
 
@@ -297,7 +301,7 @@ behaviour is hand-written in `src/runtime.rs` and `src/lib.rs`. The provenance:
 | File | Rewritten from | Note |
 |---|---|---|
 | `assets/gtceu/blockstates/{lp_steam_solid_boiler,lv_steam_turbine,lv_macerator}.json` | the jar's own six variants | the four horizontal `facing` values with the jar's rotations (`east` 90, `south` 180, `west` 270), times `recipe_logic_status=idle|working` |
-| `assets/gtceu/models/block/machine/<name>.json`, `<name>_active.json` | the jar's `gtceu:machine` multipart + `block/machine/template/sided/sided` | GT's model **loader** does not exist in a 26.3 content mod, so the geometry is written out: the base cube (`#bottom/#side/#top`) plus the same overlay planes the jar passes, with the idle or the active overlay per status |
+| `assets/gtceu/models/block/machine/<name>.json`, `<name>_active.json` | the jar's `gtceu:machine` multipart + `block/machine/template/sided/sided` | GT's model **loader** does not exist in a 26.3 content mod, so the geometry is written out: the base cube (`#bottom/#side/#top` — bricked bronze for the LP steam machines, the jar's own hull parent; `voltage/lv` for the electric ones) plus the same overlay planes the jar passes, on a cube protruding 0.01 (`-0.01..16.01`) so every overlay draws in front of the hull, with the idle or the active overlay per status |
 | `assets/gtceu/models/block/iron_ore.json` | the jar's `models/block/ore.json` (`neoforge:composite`) | flattened to a stone cube plus the two ore layers it composites |
 | `assets/gtceu/models/item/*.json`, `assets/gtceu/items/*.json` | the jar's `models/item/<name>.json` | 26.3 item definitions (`{"model":{"type":"minecraft:model",…}}`) beside the item models |
 | `data/gtceu/horizon/block/*.json`, `horizon/item/crushed_iron_ore.json` | — | template `minecraft:stone` (machines: hardness 3, blast resistance 6, iron-block sounds, `facing` + `recipe_logic_status` states) / `minecraft:gunpowder` for the item |

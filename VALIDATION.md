@@ -586,3 +586,37 @@ The three follow-up reports, and what each turned out to be:
   as unreproducible here; if a patch turns to dirt again, its coordinates would locate
   it, and the port's lever (`occludes: false`, light passes as through leaves) is already
   set. The chorus template is not implicated.
+
+## 18. Machine faces: the bricked bronze hull and the protruding overlay (2026-12-11)
+
+The report was "add machine textures and faces to the bronze machines", and both halves
+were port defects:
+
+- **The hull**: the LP steam machines' models carried the electric machines' grey
+  `voltage/lv` casing. GTM's `GTMachineModels.java` parents every LP steam machine at
+  `block/casings/steam/bricked_bronze` (`LP_STEAM_HULL_MODEL`), and the jar's own
+  `lp_steam_*` models confirm it per machine. All eight bronze machines — the solid
+  boiler already carried it — are on the bricked bronze hull now; the three electric
+  machines keep `voltage/lv`, which is what GT's `TIERED_HULL_MODELS` gives them.
+- **The faces**: the overlay cube was written *inset* (`0.01..15.99`), so it sat behind
+  the hull cube's faces and the machine's front, top and sides never drew. GT's
+  `machine/template/sided` template protrudes it (`-0.01..16.01`), and so do all the
+  models now: front everywhere, top on the macerator, the LP macerator, the mixer and
+  the extractor and the compressor, sides on the turbine and — carried new from the jar,
+  with the compressor's working-side animation — the extractor and the compressor.
+
+Verified in game: a row of placed bronze machines (macerator, furnace, extractor,
+compressor, beside the boiler) shows the bricked bronze hull with its front panel and,
+on the two with them, the top and side overlays; the boiler shows its coal door on the
+bricked hull; the electric machines keep their grey hulls with their overlays. The
+`assemble_content.py` generator that owned the first three models was writing to a
+legacy `content/` staging tree and a pre-rename `data/.../horizon/` layout, and its jar
+path never existed here; it now owns the live tree (`sunrise/` declarations, merged lang,
+jar fallback), its overlay depths mean outward protrusion, and the pipe increment's
+dropped data-side item declaration stays dropped (the script was writing it back).
+
+Session notes: `tp` silently no-oped in this session while `goto`, `look`, `setblock`
+and screenshots worked, and the offscreen game paused on lost focus mid-verification
+(`resume` cleared it); the wide daylight shots above were taken after both. The flat
+-looking plate and the banded faces in early shots are camera angles on the machines'
+own top and side overlays at the pit rim, not missing geometry.
