@@ -22,18 +22,18 @@ own `c:ores/iron` holds).
 
 | Tree | Files |
 |---|---|
-| `assets/gtceu/blockstates/` | 12 (`iron_ore`, the eleven machines with 8 variants each) |
-| `assets/gtceu/models/block/` | 23 (idle + active for the eleven machines; 1 ore model) |
-| `assets/gtceu/models/item/` | 70 (32 tools + 6 tool ingredients + 16 material/component forms + 3 hulls + the 11 machine models + the 2 ore forms) |
+| `assets/gtceu/blockstates/` | 14 (`iron_ore`, the eleven machines with 8 variants each, the two bronze fluid pipes) |
+| `assets/gtceu/models/block/` | 25 (idle + active for the eleven machines in `machine/`, 1 ore model, the two pipe crosses in `pipe/`) |
+| `assets/gtceu/models/item/` | 70 (32 tools + 6 tool ingredients + 16 material/component forms + 3 hulls + the 11 machine models + the 2 ore forms; the two pipe item forms are among the component forms, baked by the steam increment) |
 | `assets/gtceu/items/` | 70 (26.3 item definitions, one per item) |
-| `assets/gtceu/textures/` | 172 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures and the five-machine increment's 14 — ten front overlays and the extractor's and compressor's four top overlays; see [`SOURCE.md`](SOURCE.md)) |
-| `assets/gtceu/lang/` | 1 (`en_us.json`, 76 entries) |
-| `data/gtceu/sunrise/block/` | 12 |
-| `data/gtceu/sunrise/item/` | 58 (1 ore + 11 crafting components + 32 tools + 7 tool ingredients + 7 alloy items) |
+| `assets/gtceu/textures/` | 173 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures, the five-machine increment's 14 — ten front overlays and the extractor's and compressor's four top overlays — and the pipe increment's baked `block/pipe/bronze_pipe_side.png`; see [`SOURCE.md`](SOURCE.md)) |
+| `assets/gtceu/lang/` | 1 (`en_us.json`, 78 entries) |
+| `data/gtceu/sunrise/block/` | 14 |
+| `data/gtceu/sunrise/item/` | 56 (1 ore + 11 crafting components + 32 tools + 7 tool ingredients + 7 alloy items; the two pipe item declarations are gone — the blocks' `"item": true` generates them) |
 | `data/gtceu/sunrise/menu/` | 3 (the machine menu types: `machine_{1,2,3}`, slots 1/2/3 with 3 data slots each) |
-| `data/gtceu/loot_table/blocks/` | 12 (26.3 `"condition"` shape) |
-| `data/gtceu/recipe/` | 49 (the 11 machine recipes below + 32 tool recipes + 6 alloy recipes) |
-| `data/gtceu/tags/item/crafting_tools/` | 4 (`file`, `hammer`, `screwdriver`, `mortar`) |
+| `data/gtceu/loot_table/blocks/` | 14 (26.3 `"condition"` shape) |
+| `data/gtceu/recipe/` | 51 (the 11 machine recipes below + 32 tool recipes + 6 alloy recipes + the 2 pipe recipes) |
+| `data/gtceu/tags/item/crafting_tools/` | 5 (`file`, `hammer`, `screwdriver`, `mortar`, `wrench`) |
 | `data/gtceu/tags/item/pistons.json` | 1 (the `#gtceu:pistons` tag GT's steam-machine recipes use) |
 | `data/minecraft/tags/block/mineable/` | 1 |
 | `data/c/tags/block/` | 2 |
@@ -44,8 +44,9 @@ own `c:ores/iron` holds).
 files; `python3 tools/assemble_content.py --check` fails if the tree is not what the
 jar gives. `tools/assemble_tools.py` wrote the tool progression,
 `tools/assemble_alloy.py` the bronze alloying increment, `tools/assemble_steam.py`
-the steam-tier increment, `tools/assemble_steam_alloy.py` the steam alloy smelter and
-`tools/assemble_steam_machines.py` the five simple steam machines (all re-runnable).
+the steam-tier increment, `tools/assemble_steam_alloy.py` the steam alloy smelter,
+`tools/assemble_steam_machines.py` the five simple steam machines and
+`tools/assemble_pipes.py` the bronze fluid pipes (all re-runnable).
 
 ## Crafting recipes
 
@@ -192,6 +193,57 @@ operation in exactly 20 s (the first cut divided by the 800-tick maximum and ran
 half speed — found and fixed here), the boiler's steam gauge read full against a
 full tank, the alloy smelter's two input icons and full steam gauge matched
 `/gtceu status`, and the turbine's click kept the action-bar line.
+
+## The bronze fluid pipes increment
+
+The two bronze fluid pipes as placeable, flowing blocks, by `tools/assemble_pipes.py`:
+`gtceu:bronze_pipe_small_fluid` and `gtceu:bronze_pipe_normal_fluid`. GTM registers a
+pipe block per material and size (`GTMaterialBlocks.registerFluidPipeBlock`,
+`"%s_%s_fluid_pipe"`); this port does not carry the material system, and its machine
+recipes already consume these two ids as ingredient names (GTM's `pipeSmallFluid` /
+`pipeNormalFluid` tag-prefix items), so the port makes the two ids the pipe blocks
+themselves — one id per pipe, item and block merged — and records the merge as a
+deviation. The data-side item declarations go away; the blocks' `"item": true`
+generates the items, whose models and textures the steam increment already baked.
+
+The numbers are GTM's, from `FluidPipeBlockEntity`: bronze's base throughput of
+20 mB/t times the size multiplier (SMALL ×2 → 40, NORMAL ×6 → 120), a tank of
+`throughput × 20` (800 / 2400 mB), and an export pass every `FREQUENCY = 5` ticks.
+A pass gives out at most **half** the tank's capacity, split by each candidate's
+room in proportion, with GTM's min-1 rule (a zero share still tries one millibucket)
+and the face the pipe last received from skipped, then reset — `distributeFluid` and
+the wiki both confirm the shape. The port carries the algorithm as a pure function
+(`pipe_distribution` in `src/runtime.rs`, seven tests over it) and the glue in
+`src/lib.rs`: a `PipePart` queues each pipe's pass every tick, deferred through the
+`Push` queue to `level_tick_post` so it runs after every machine's tick (the proven
+`push_steam` pattern); candidates are the adjacent pipes (their own tanks, the same
+fluid or none) and the machines whose input is steam, and the boiler's own steam tank
+is never a distribution target, so a pipe never feeds one back. A pipe target records
+`pipe_received` as the opposite face, so a line of pipes does not slosh its contents
+back; a fresh pipe's missing key reads `-1` ("no face"), not `read_int`'s `0` (the
+Down face), which would make a pipe whose only candidate is Down skip it forever.
+`/gtceu status` reads a pipe as `fluid`, `amount`/capacity and `received`.
+
+The recipes are GTM's own vanilla fallbacks from `PipeRecipeHandler` (the extruder
+routes need the shape extruders this port does not carry): the small pipe is
+`"wXh"` — wrench, `bronze_plate`, hammer — and the normal `"XXX" / "w h"`; the tool
+symbols are GTM's `GTToolType` tags, so the increment adds the `#gtceu:crafting_tools/
+wrench` tag beside the port's hammer tag. The model is a three-box cross, always
+armed (the port's pipe connects to every adjacent handler and pipe, so the cross is
+the shape it always shows): the small pipe's arms are GT's 0.375 thickness (blocks
+5..11), the normal's 0.5 (4..12); the texture is the jar's grey `block/pipe/
+pipe_side.png` with GT bronze multiplied in (`src * c >> 8`, the same bake as the
+item's). GT's dynamic per-connection arms, the connection states, the shutters and
+covers, the hazards and the multi-pipes are all gaps, listed in
+[`notes.md`](notes.md).
+
+Verified in game on the full chain — boiler → small pipe → small pipe → forge hammer:
+the hammer's steam tank climbed 0 → 4012 → ~7400 mB while both pipes ran empty
+(`fluid=none amount=0`), the boiler's water drained (7664 → 7639) with its own steam
+tank staying 0 (pushed straight on), and feeding the hammer four hay bales processed
+all four into 36 wheat off the pipe-delivered steam. A fresh pipe placed away from
+the line read `received=-1` before any flow reached it (the missing-key default), and
+the line kept flowing on the fixed build.
 
 ## What is not there
 

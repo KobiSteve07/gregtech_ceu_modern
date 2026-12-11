@@ -54,7 +54,8 @@ use crate::runtime::{
     STEAM_MACERATOR_CONVERSION, STEAM_MACERATOR_DURATION, STEAM_MACERATOR_TANK_MB, SteamAlloySmelter,
     SteamMacerator, STEAM_TANK_MB, TIN_DUST_ITEM, TIN_INGOT_ITEM, TURBINE_CAPACITY,
     TURBINE_DURATION, TURBINE_MAX_TRANSFER, TURBINE_OUTPUT_TANK_MB, TURBINE_STEAM_TANK_MB, Turbine,
-    WATER_TANK_MB, alloy_smelter_output, burn_ticks_for, macerator_output, mixer_output,
+    PIPE_FREQUENCY, PIPE_NORMAL_CAPACITY, PIPE_SMALL_CAPACITY, WATER_TANK_MB,
+    alloy_smelter_output, burn_ticks_for, macerator_output, mixer_output, pipe_distribution,
     simple_steam_recipe,
 };
 
@@ -64,6 +65,12 @@ const MACERATOR: &str = "gtceu:lv_macerator";
 const MIXER: &str = "gtceu:lv_mixer";
 const STEAM_MACERATOR: &str = "gtceu:lp_steam_macerator";
 const STEAM_ALLOY_SMELTER: &str = "gtceu:lp_steam_alloy_smelter";
+// The two bronze fluid pipes. GTM registers a pipe block per material and
+// size (`bronze_small_fluid_pipe`); the port does not carry the material
+// system, and its machine recipes already consume the tag-prefix item ids,
+// so those ids are the pipe blocks themselves — one id per pipe.
+const PIPE_SMALL: &str = "gtceu:bronze_pipe_small_fluid";
+const PIPE_NORMAL: &str = "gtceu:bronze_pipe_normal_fluid";
 const STEAM: &str = "gtceu:steam";
 const DISTILLED_WATER: &str = "gtceu:distilled_water";
 const WATER: &str = "minecraft:water";
@@ -84,6 +91,11 @@ const KEY_FLUIDS: &str = "fluids";
 /// GT's `setActive` flag: the hard hammer's halt, kept in the saved data so
 /// the ticks' status writes cannot undo it. A missing key means active.
 const KEY_ACTIVE: &str = "active";
+// The pipe's saved keys: its tick counter, on GT's five-tick export cycle,
+// and the face index it last received fluid from — the face its next export
+// pass skips, as GTM's `lastReceivedFrom` does. `-1` is "no face".
+const KEY_PIPE_TICKS: &str = "pipe_ticks";
+const KEY_PIPE_RECEIVED: &str = "pipe_received";
 
 // Tank indices, in the order the `fluids` list holds them.
 const BOILER_WATER: usize = 0;
@@ -139,6 +151,17 @@ fn read_active(nbt: &Compound) -> bool {
     match nbt.get(&KEY_ACTIVE.into()) {
         Some(Tag::Int(value)) => *value != 0,
         _ => true,
+    }
+}
+
+/// The face index a pipe last received fluid from, as GTM's `lastReceivedFrom`:
+/// `-1` is "no face", the default a fresh pipe carries. `read_int`'s `0` would
+/// be the Down face, and a pipe whose only candidate is Down would skip it
+/// forever — so the missing key reads as `-1`, not `0`.
+fn read_pipe_received(nbt: &Compound) -> i32 {
+    match nbt.get(&KEY_PIPE_RECEIVED.into()) {
+        Some(Tag::Int(value)) => *value,
+        _ => -1,
     }
 }
 
@@ -295,6 +318,13 @@ impl Hooks for Mod {
             .block_entity_type("lp_steam_alloy_smelter")
             .blocks(&[STEAM_ALLOY_SMELTER])
             .build();
+        // One pipe type for both bronze pipes: the tick reads the block id to
+        // find the pipe's capacity, as the machines' tick reads it to find
+        // their machine.
+        let pipe = r
+            .block_entity_type("bronze_pipe")
+            .blocks(&[PIPE_SMALL, PIPE_NORMAL])
+            .build();
 
         let _ = r.block_entity_part(&boiler, MachinePart);
         let _ = r.block_entity_part(&turbine, MachinePart);
@@ -302,6 +332,7 @@ impl Hooks for Mod {
         let _ = r.block_entity_part(&mixer, MachinePart);
         let _ = r.block_entity_part(&steam_macerator, MachinePart);
         let _ = r.block_entity_part(&steam_alloy_smelter, MachinePart);
+        let _ = r.block_entity_part(&pipe, PipePart);
 
         let boiler_block = r.block_key(BOILER);
         let turbine_block = r.block_key(TURBINE);
@@ -847,6 +878,7 @@ impl Hooks for Mod {
             match push {
                 Push::Steam => push_steam(host, level, pos),
                 Push::Energy => push_energy(host, level, pos),
+                Push::Pipe => push_pipe(host, level, pos),
             }
         }
         if !later.is_empty() {
@@ -991,6 +1023,35 @@ impl BlockEntityPart for MachinePart {
         if let Some(id) = id.as_deref() {
             sync_ui_data(&mut event.subject, id);
         }
+    }
+}
+
+/// The pipe's part: no placement facing (a pipe has no `facing`), and one
+/// subscription that queues the pipe's export pass every tick — the pass
+/// itself runs at `level_tick_post`, after every machine's tick, on GT's
+/// five-tick cycle.
+struct PipePart;
+
+#[mod_api::sunrise_part]
+impl BlockPart for PipePart {
+    /// The pipe places as declared: one state, no properties to set.
+    fn state_for_placement(
+        &self,
+        _level: mod_api::LevelSide<'_>,
+        _event: &mut StateForPlacementEvent<'_>,
+    ) -> Option<Option<BlockState>> {
+        None
+    }
+}
+
+#[mod_api::sunrise_part]
+impl BlockEntityPart for PipePart {
+    fn block_entity_tick(&self, event: &mut BlockEntityTickEvent<'_>) {
+        let Some((pos, level)) = event.subject.with_view(|view| (view.position(), view.level()))
+        else {
+            return;
+        };
+        queue_push(level, pos, Push::Pipe);
     }
 }
 
@@ -1969,6 +2030,7 @@ fn switch_status(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], work
 enum Push {
     Steam,
     Energy,
+    Pipe,
 }
 
 static PUSH: Mutex<Vec<(String, [i32; 3], Push)>> = Mutex::new(Vec::new());
@@ -2026,6 +2088,10 @@ fn push_steam(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
             | Some(STEAM_FORGE_HAMMER)
             | Some(STEAM_FURNACE)
             | Some(STEAM_ROCK_CRUSHER) => (SIMPLE_STEAM_TANK_MB, SIMPLE_STEAM_TANK, 1),
+            // The pipes take the boiler's steam into their own tanks, and
+            // pass it on from there.
+            Some(PIPE_SMALL) => (PIPE_SMALL_CAPACITY, 0, 1),
+            Some(PIPE_NORMAL) => (PIPE_NORMAL_CAPACITY, 0, 1),
             _ => continue,
         };
         let Some(to) = entity_data(host, level, target) else {
@@ -2088,6 +2154,144 @@ fn push_energy(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
         merge_data(host, level, target, to_data);
         return;
     }
+}
+
+/// The pipe's export, `FluidPipeBlockEntity.update`: the tick counter moves
+/// every tick, and on GT's five-tick cycle the pipe gives out at most half
+/// its capacity — split by each candidate's room, the face it last received
+/// from skipped. The candidates are the adjacent pipes (their own tanks, of
+/// the same fluid or none) and the machines whose input is steam; the
+/// boiler's steam tank is no input, so a pipe never feeds one back.
+fn push_pipe(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
+    let capacity = match block_at(host, level, pos).as_deref() {
+        Some(PIPE_SMALL) => PIPE_SMALL_CAPACITY,
+        Some(PIPE_NORMAL) => PIPE_NORMAL_CAPACITY,
+        _ => return,
+    };
+    let Some(data) = entity_data(host, level, pos) else {
+        return;
+    };
+    let ticks = read_int(&data, KEY_PIPE_TICKS) + 1;
+    let mut from_data = data.clone();
+    write_int(&mut from_data, KEY_PIPE_TICKS, ticks);
+    // GT's export cycle: `FluidPipeBlockEntity.update` distributes only on
+    // `getOffsetTimer() % FREQUENCY == 0`. The port's pipe carries no per-pipe
+    // random phase (GTM's `offset = RNG.nextInt(20)`), so the counter starts at
+    // 0 and the pass runs every fifth tick; off-cycle the pipe only ages.
+    if ticks % PIPE_FREQUENCY != 0 {
+        merge_data(host, level, pos, from_data);
+        return;
+    }
+    let tanks = read_tanks(&data, 1);
+    let held = tanks
+        .first()
+        .and_then(|tank| tank.0.as_ref().map(|fluid| (fluid.as_str(), tank.1)));
+    let Some((fluid, amount)) = held.filter(|(_, amount)| *amount > 0) else {
+        merge_data(host, level, pos, from_data);
+        return;
+    };
+    // The room each candidate has, as GTM's simulate-fills do: a pipe's tank
+    // (the same fluid or none) or a machine's steam tank.
+    let received = read_pipe_received(&data);
+    let mut rooms: Vec<(usize, i32)> = Vec::new();
+    for (face_index, face) in Direction::ALL.iter().enumerate() {
+        if face_index as i32 == received {
+            continue;
+        }
+        let normal = face.normal();
+        let target = [pos[0] + normal[0], pos[1] + normal[1], pos[2] + normal[2]];
+        let id = block_at(host, level, target);
+        let room = match id.as_deref() {
+            Some(PIPE_SMALL) | Some(PIPE_NORMAL) => {
+                let pipe_capacity = if id.as_deref() == Some(PIPE_SMALL) {
+                    PIPE_SMALL_CAPACITY
+                } else {
+                    PIPE_NORMAL_CAPACITY
+                };
+                let Some(to) = entity_data(host, level, target) else {
+                    continue;
+                };
+                let their = read_tanks(&to, 1);
+                match their.first() {
+                    Some((Some(their_fluid), used)) if their_fluid == fluid => {
+                        (pipe_capacity - used).max(0)
+                    }
+                    Some((None, _)) => pipe_capacity,
+                    _ => continue,
+                }
+            }
+            Some(TURBINE)
+            | Some(STEAM_MACERATOR)
+            | Some(STEAM_ALLOY_SMELTER)
+            | Some(STEAM_EXTRACTOR)
+            | Some(STEAM_COMPRESSOR)
+            | Some(STEAM_FORGE_HAMMER)
+            | Some(STEAM_FURNACE)
+            | Some(STEAM_ROCK_CRUSHER) => {
+                // The machines' tanks take steam; what the pipe holds is
+                // steam in this slice, and anything else finds no taker.
+                if fluid != STEAM {
+                    continue;
+                }
+                let Some(to) = entity_data(host, level, target) else {
+                    continue;
+                };
+                let their = read_tanks(&to, 1);
+                (TURBINE_STEAM_TANK_MB - tank_amount(&their, 0, STEAM)).max(0)
+            }
+            _ => continue,
+        };
+        if room > 0 {
+            rooms.push((face_index, room));
+        }
+    }
+    let received_face = (received >= 0).then(|| received as usize);
+    let transactions = pipe_distribution(amount, capacity, received_face, &rooms);
+    if transactions.is_empty() {
+        merge_data(host, level, pos, from_data);
+        return;
+    }
+    // Execute the pass: each send lands in its target's tank, and a pipe
+    // target records the face it received from — the face its own next pass
+    // skips, so a line of pipes does not slosh its contents back.
+    let mut sent = 0;
+    for (face_index, send) in &transactions {
+        let face = Direction::ALL[*face_index];
+        let normal = face.normal();
+        let target = [pos[0] + normal[0], pos[1] + normal[1], pos[2] + normal[2]];
+        let Some(mut to) = entity_data(host, level, target) else {
+            continue;
+        };
+        let mut to_tanks = read_tanks(&to, 1);
+        match block_at(host, level, target).as_deref() {
+            Some(PIPE_SMALL) | Some(PIPE_NORMAL) => {
+                let now = tank_amount(&to_tanks, 0, fluid) + send;
+                set_tank(&mut to_tanks, 0, fluid, now);
+                write_tanks(&mut to, &to_tanks);
+                let back = face.opposite();
+                let index = Direction::ALL
+                    .iter()
+                    .position(|other| *other == back)
+                    .map_or(-1, |index| index as i32);
+                write_int(&mut to, KEY_PIPE_RECEIVED, index);
+            }
+            // A machine's steam tank: the send is steam by construction.
+            _ => {
+                let now = tank_amount(&to_tanks, 0, STEAM) + send;
+                set_tank(&mut to_tanks, 0, STEAM, now);
+                write_tanks(&mut to, &to_tanks);
+            }
+        }
+        merge_data(host, level, target, to);
+        sent += send;
+    }
+    // The pipe gives out what went, and forgets the face it received from:
+    // the next pass may send there again, as GTM's cycle does.
+    let mut from_tanks = read_tanks(&from_data, 1);
+    set_tank(&mut from_tanks, 0, fluid, amount - sent);
+    write_tanks(&mut from_data, &from_tanks);
+    write_int(&mut from_data, KEY_PIPE_RECEIVED, -1);
+    merge_data(host, level, pos, from_data);
 }
 
 // ---------------------------------------------------------------------------
@@ -2179,6 +2383,24 @@ fn status_text(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], tag: &
                 TURBINE_DURATION,
                 turbine.water_mb,
                 TURBINE_OUTPUT_TANK_MB,
+            )
+        }
+        PIPE_SMALL | PIPE_NORMAL => {
+            let capacity = if name == PIPE_SMALL {
+                PIPE_SMALL_CAPACITY
+            } else {
+                PIPE_NORMAL_CAPACITY
+            };
+            let tanks = read_tanks(&data, 1);
+            let fluid = tanks.first().and_then(|tank| tank.0.as_deref()).unwrap_or("none");
+            let amount = tanks.first().map_or(0, |tank| tank.1);
+            format!(
+                "gtceu {} pipe {at} fluid={} amount={}/{} received={}",
+                if name == PIPE_SMALL { "small" } else { "normal" },
+                fluid,
+                amount,
+                capacity,
+                read_pipe_received(&data),
             )
         }
         MACERATOR => {

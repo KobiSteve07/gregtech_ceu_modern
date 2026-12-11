@@ -128,23 +128,30 @@ energy/fluid hand-off.
 | `gtceu:lp_steam_rock_crusher` | likewise **empty**: its 15 GTM `MiscRecipeLoader` entries are `notConsumable` + fluid-data stone recipes that do not fit an item-in, item-out model. Refuses everything. |
 | `gtceu:iron_ore` | the one ore the slice carries; the recipe table also accepts vanilla `minecraft:iron_ore` (both are in `c:ores/iron` upstream). |
 | `gtceu:crushed_iron_ore` | the output item. |
+| `gtceu:bronze_pipe_small_fluid` / `gtceu:bronze_pipe_normal_fluid` | the fluid-pipe increment: the two bronze fluid pipes as flowing blocks. Bronze's base **20 mB/t × the size multiplier** (SMALL ×2 → 40, NORMAL ×6 → 120), a tank of `throughput × 20` (**800 / 2400 mB**), an export pass every **5 ticks** giving out at most **half** the tank, split by each candidate's room with GTM's min-1 rule and the received face skipped (`FluidPipeBlockEntity.distributeFluid`). Candidates are the adjacent pipes and the steam-input machines; the boiler's own tank is never a target. Crafted from `bronze_plate` with a wrench and a hammer (GTM's `PipeRecipeHandler` vanilla fallbacks). |
 
 The machines carry their jar blockstates' rotations, their jar textures (idle and
-active overlays), GT's own names, loot tables and the `c:ores/iron` tag. The connections
-are **direct adjacency** (a machine against a machine): the boiler pushes steam into the
-turbine, the steam macerator, the alloy smelter and the five simple steam machines, the
-turbine pushes EU into the macerator and the mixer — which is how GT behaves with no
-conduit, and this jar has no cable blockstate in the slice's reach.
+active overlays), GT's own names, loot tables and the `c:ores/iron` tag. The machine
+connections are **direct adjacency** (a machine against a machine): the boiler pushes
+steam into the turbine, the steam macerator, the alloy smelter and the five simple steam
+machines, the turbine pushes EU into the macerator and the mixer — which is how GT
+behaves with no conduit. The **fluid-pipe increment** adds the conduit GT uses: a boiler
+fills an adjacent pipe, and a pipe passes the fluid on to the next pipe or a steam-input
+machine, so steam reaches machines that do not touch the boiler (the port's pipe is always
+armed — it connects to every adjacent handler and pipe, so it has no connection states).
+This jar still has no **cable** blockstate in the slice's reach, so EU stays direct-adjacency.
 
 **Out (gaps, stated as gaps)**
 
 - **Everything else GT has**: 1,555 of the 1,556 blockstates, the other 2,700 items, the
-  multiblocks (large boilers, the large turbine, EBF, distillation tower…), cables and
-  pipes, covers, tools, circuits, the material system (dusts, ingots, plates, fluids),
-  worldgen and ore veins, the recycler/rotor-decomposition recipes (`MaceratorLogic`),
-  the rest of the steam machines (the LP/HP miners… — the furnace's and the rock
-  crusher's empty recipe tables above included), the LV/MV/HV tiers above
-  the slice, the battery buffers, transformers.
+  multiblocks (large boilers, the large turbine, EBF, distillation tower…), **cables** and
+  the **other pipes** (the tiers and materials beyond the two bronze fluid pipes, the
+  connection states, the shutters and covers, the hazards, the multi-pipes — the bronze
+  fluid pipes themselves are in, above), covers, tools, circuits, the material system
+  (dusts, ingots, plates, fluids), worldgen and ore veins, the recycler/rotor-decomposition
+  recipes (`MaceratorLogic`), the rest of the steam machines (the LP/HP miners… — the
+  furnace's and the rock crusher's empty recipe tables above included), the LV/MV/HV tiers
+  above the slice, the battery buffers, transformers.
 - **The turbine's screen**: the ten slot-bearing machines each open a screen (three menu
   types by slot count — see [`CONTENT.md`](CONTENT.md)); the turbine holds no items, so
   it declares no menu and an empty-hand click keeps the `/gtceu status` line on the
@@ -188,6 +195,21 @@ conduit, and this jar has no cable blockstate in the slice's reach.
    what does not fit is dropped at the player's feet instead of staying in the output
    slot, as the retired `native_give_items` fallback did. The player still receives the
    output; the difference is where an over-full inventory puts the excess.
+7. **The pipe's item and block are one id.** GTM registers a pipe *block* per material
+   and size (`bronze_small_fluid_pipe`) beside the `pipeSmallFluid`-tag-prefix *item*;
+   the port does not carry the material system, and its machine recipes already consumed
+   `gtceu:bronze_pipe_small_fluid` / `gtceu:bronze_pipe_normal_fluid` as ingredient ids,
+   so those two ids are the pipe blocks themselves — one id per pipe, the data-side item
+   declaration dropped and the item generated from the block's `"item": true`.
+8. **The pipe model is an always-armed three-box cross.** GTM's pipe model is a dynamic
+   shape whose arms appear per connection; the port's pipe connects to every adjacent
+   handler and pipe, so the cross (small 5..11, normal 4..12 thick) is the shape it
+   always shows. GT's connection states, per-connection arms, shutters, covers, hazards
+   and multi-pipes are gaps (above).
+9. **The pipe has no per-pipe export phase.** GTM offsets each pipe's five-tick cycle by
+   a random `RNG.nextInt(20)` so a long line does not synchronise; the port's `pipe_ticks`
+   starts at 0, so every pipe passes on the same ticks. The cadence (every 5) and the
+   half-capacity ceiling are GT's; only the random phase is not.
 
 ## Upstream defects fixed
 

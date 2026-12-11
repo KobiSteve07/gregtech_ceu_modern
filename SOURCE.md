@@ -275,6 +275,22 @@ No assemble tool wrote this increment; the provenance is in the code's own comme
 | `src/machine_ui.rs` | GTM's `createUI` layouts | the boiler's three gauges at `SteamBoilerMachine.createUI`'s coordinates (steam x=70, water x=83, temperature x=96, 10×54 at y=26, filled down-to-up, temperature grey-to-orange like GT's heat bar); the workable machines' input-left/output-right/bar-between/gauge-right shape is the port's own, GT-shaped on the vanilla 176×166 panel |
 | `src/lib.rs` (`sync_ui_data`) | GTM's screen data (`IRecipeLogic` progress, tank contents) | the tick writes `[progress, duration, tank-or-buffer]` (the boiler: `[water, steam, temperature]`) to the entity's data slots and to each viewer's open menu; the bar divides by the running recipe's duration |
 
+## The bronze fluid pipes increment (`tools/assemble_pipes.py` + hand-written code)
+
+The two bronze fluid pipes' content, by `tools/assemble_pipes.py`; the flowing
+behaviour is hand-written in `src/runtime.rs` and `src/lib.rs`. The provenance:
+
+| File | Modelled on | Note |
+|---|---|---|
+| `data/gtceu/sunrise/block/bronze_pipe_{small,normal}_fluid.json` | GTM's `GTMaterialBlocks.registerFluidPipeBlock` (`"%s_%s_fluid_pipe"`, iron-block properties, metal-pipe sounds) | no block properties (a pipe has no facing or status); iron-block hardness 5, resistance 6, `minecraft:iron_block` sounds; `"item": true` generates the item, so the data-side item declarations (the steam increment's tag-prefix items) are removed and the two ids become the pipe blocks — a recorded deviation (the port does not carry the material system, and its machine recipes already consumed these ids) |
+| `assets/gtceu/blockstates/bronze_pipe_{small,normal}_fluid.json`, `assets/gtceu/models/block/pipe/bronze_pipe_{small,normal}_fluid.json` | GTM's pipe model (a dynamic shape with per-connection arms) | one variant, a three-box cross — one full-length arm per axis, always armed, since the port's pipe connects to every adjacent handler and pipe; the small pipe's arms are GT's 0.375 thickness (blocks 5..11), the normal's 0.5 (4..12). GT's per-connection arms, connection states, shutters, covers, hazards and multi-pipes are gaps |
+| `assets/gtceu/textures/block/pipe/bronze_pipe_side.png` | the jar's `block/pipe/pipe_side.png` | the grey pipe-side texture with GT bronze `0xffc370` multiplied in, `src * c >> 8` — the same bake as the item's |
+| `data/gtceu/recipe/{small,medium}_bronze_pipe.json` | GTM's `PipeRecipeHandler` vanilla fallbacks | the small pipe `"wXh"` (wrench, `bronze_plate`, hammer), the normal `"XXX" / "w h"`; the extruder routes need the shape extruders this port does not carry, so only the crafting fallbacks ship. The tool symbols are GTM's `GTToolType` tags |
+| `data/gtceu/tags/item/crafting_tools/wrench.json` | GTM's wrench `GTToolType` tag | `bronze_wrench` + `iron_wrench`, beside the port's hammer tag |
+| `data/gtceu/loot_table/blocks/bronze_pipe_{small,normal}_fluid.json` | — | the pipe drops itself (GTM's `noLootTable` returns the material through the material system, which this port does not carry) |
+| `src/runtime.rs` (`pipe_distribution`, `PIPE_*` constants) | GTM's `FluidPipeBlockEntity.distributeFluid` + `FREQUENCY` + `getCapacityPerTank` | bronze's base 20 mB/t × the size multiplier (SMALL ×2 → 40, NORMAL ×6 → 120), a tank of `throughput × 20` (800/2400 mB), an export pass every 5 ticks giving out at most half the tank, split by room in proportion with the min-1 rule, the received face skipped; a pure function, seven tests over it |
+| `src/lib.rs` (`PipePart`, `push_pipe`, `Push::Pipe`, `push_steam`, `status_text`) | GTM's `FluidPipeBlockEntity.update` / the port's deferred `push_steam` | the `PipePart` queues each pipe's pass every tick, deferred to `level_tick_post` after the machines' ticks; candidates are the adjacent pipes (same fluid or empty) and the steam-input machines, never the boiler's own tank; a pipe target records `pipe_received` (the opposite face) so a line does not slosh; `read_pipe_received` defaults the missing key to `-1`, not `read_int`'s `0` |
+
 ## Written by `tools/assemble_content.py`
 
 | File | Rewritten from | Note |
@@ -302,8 +318,10 @@ No assemble tool wrote this increment; the provenance is in the code's own comme
   component-item masks are the exception: their tint is baked in at write time (see
   above).
 - The **item models of the other 2,700 items**, the **1,555 other blockstates**, the
-  multiblocks, covers and the other cables/pipes: gaps (see `../notes.md`). Of the
-  tools, the 16 hand-tool types in bronze and iron are carried (above), plus the
+  multiblocks, covers and the other cables/pipes are gaps (see `../notes.md`) — of the
+  pipes, the two bronze fluid pipes are carried (above); the other tiers and materials,
+  the cables and the multi-pipes are not. Of the tools, the 16 hand-tool types in bronze
+  and iron are carried (above), plus the
   mortar from the alloy increment; the
   **power tools** (drills, wrenches, buzzsaws, chainsaws — the `lv_*`/`hv_*`/`ev_*`
   models in the jar) are not: they need the EU-charged-item and power-unit system

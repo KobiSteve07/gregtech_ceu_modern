@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "w": "#gtceu:crafting_tools/wrench",
+    "X": "gtceu:bronze_plate",
+    "h": "#gtceu:crafting_tools/hammer"
+  },
+  "pattern": [
+    "wXh"
+  ],
+  "result": {
+    "id": "gtceu:bronze_pipe_small_fluid"
+  }
+}

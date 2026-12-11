@@ -432,3 +432,70 @@ Operational lessons from this pass:
 - **A machine that vanished is not a bug to chase.** The mixer and the turbine were
   gone from the world (the §13 site had creepers around); `find-block` confirmed
   count 0, and the turbine was `setblock`ed back for the fallback test.
+
+## 15. The bronze fluid pipes on Sunrise (2026-12-11)
+
+The two bronze fluid pipes, verified in game on the pipe build against a fresh site —
+boiler `9,68,0` → small pipe `9,68,1` → small pipe `9,68,2` → forge hammer `9,68,3`:
+
+- **Registration**: both pipe ids resolve as blocks (no mod refusals at startup); the
+  `bronze_pipe` block-entity type carries both, the tick reading the block id to find
+  the pipe's capacity. 58 unit tests (7 over `pipe_distribution`) and
+  `cargo sunrise-mod check` pass.
+- **The flow, measured**: the boiler lit (coal, temp climbing to 500/500) and the
+  hammer's steam tank climbed **0 → 4012 → ~7400 mB** while both pipes ran empty
+  (`fluid=none amount=0/800 received=-1`) — the steam passed straight through, each
+  pipe exporting its half-capacity on and the tank never holding. The boiler's water
+  drained (7664 → 7639) with its own steam tank staying 0 (pushed straight on, never
+  deadlocking).
+- **The full chain**: feeding the hammer four hay bales processed **all four into 36
+  wheat** (4×9) off the pipe-delivered steam — input slot 100000 hay 4 → 0, output
+  100001 wheat 0 → 36, the hammer's steam refilling from the line as it ran. The
+  boiler → pipe → pipe → machine chain closes end to end.
+- **The missing-key default, fixed and measured**: a fresh pipe placed away from the
+  line (`15,68,15`, no fluid neighbour) read `received=-1` before any flow reached it.
+  The first cut read the missing `pipe_received` key as `read_int`'s `0` — the Down
+  face — so a pipe whose only candidate is Down would skip it forever (the pass
+  early-returns before writing `-1`); the get-based `read_pipe_received` default of
+  `-1` closes that. The line kept flowing on the fixed build (the hammer's tank at
+  13000/16000, the boiler actively producing).
+- **The export cycle, fixed and re-measured**: the first cut distributed *every tick* —
+  the `pipe_ticks` counter was written but never read as a gate, and `PIPE_FREQUENCY`
+  sat unused. GTM distributes on `getOffsetTimer() % FREQUENCY == 0` (every 5 ticks,
+  with a random per-pipe phase). The `ticks % PIPE_FREQUENCY != 0 → return` gate was
+  added (no per-pipe phase — a recorded deviation, `notes.md` 9); re-verified on the
+  fixed build: the boiler (temp 296 and climbing, water draining 16000 → 15678) pushed
+  steam through the line and the hammer's tank climbed **0 → 2101 → 5512 mB** with both
+  pipes still passing empty.
+
+How the distribution rides, after this pass:
+
+- **Deferred through the `Push` queue, on GT's cycle.** The `PipePart` queues each
+  pipe's pass every tick; the pass runs at `level_tick_post`, after every machine's
+  tick, and gives out only on `pipe_ticks % PIPE_FREQUENCY == 0` (every fifth tick, as
+  GTM's `update` does) — the same deferred pattern as `push_steam`, so a pipe exports
+  what the machines' ticks have just left in it.
+- **Direct NBT, one tank.** The pipe's fluid is its engine `fluids` list's first tank,
+  read and written directly (`read_tanks`/`set_tank`/`write_tanks`), as the machines'
+  steam tanks are; a pipe target records `pipe_received` as the opposite face so a line
+  does not slosh, reset to `-1` after each pass.
+- **The boiler is no target.** `push_steam` fills pipes and steam-input machines but
+  never the boiler's own steam tank, and the pipe's candidate scan skips the boiler —
+  steam only ever flows away from the boiler, never back into it.
+
+Operational lessons from this pass:
+
+- **A pipe's `received` is written by its neighbour, not itself.** The first "fresh"
+  pipe tested read `received=0` — but it had been placed on top of a full pipe, which
+  pushed steam up and wrote `received=0` (Down) legitimately. The missing-key default
+  only shows on a pipe with **no fluid neighbour**; place one in open ground to test it.
+- **Chat lines arrive stale** (the §14 lesson again): a `/gtceu status` echoed the
+  pre-restart line at the wrong coordinates before the fresh one landed; re-query and
+  filter on the position (`y=69`) to be sure.
+- **The hammer's status `input`/`output` read `none` while it ran.** The status line's
+  recipe fields lag the container; the slots (`$CTL screen`, 100000+) are the truth —
+  hay 4 → 2 and wheat 18 mid-run proved the machine working regardless.
+- **The offscreen game can pause mid-test** (`pause_on_lost_focus`): `screen: paused`
+  with `day_time` frozen while `uptime` climbs — every reading identical until `$CTL
+  resume` brought the ticks back. Check `day_time` advances before trusting a "nothing
+  changed" result.

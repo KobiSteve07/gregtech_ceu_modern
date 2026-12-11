@@ -1137,6 +1137,85 @@ pub fn move_energy(from: &mut Turbine, to: &mut Macerator, max: i32) -> i32 {
     moved
 }
 
+// ---------------------------------------------------------------------------
+// The fluid pipes
+// ---------------------------------------------------------------------------
+
+/// GTM's `FluidPipeBlockEntity.FREQUENCY`: a pipe exports every 5 ticks —
+/// four times a second, a large amount at a time, not a trickle.
+pub const PIPE_FREQUENCY: i32 = 5;
+
+/// The two bronze pipes the port carries. GTM's bronze carries
+/// `fluidPipeProperties(1696, 20, true)` — a base throughput of 20 mB a tick —
+/// and a size multiplies it (`FluidPipeType`: SMALL ×2, NORMAL ×6), while the
+/// pipe's tank is `getCapacityPerTank() = throughput * 20`.
+pub const PIPE_SMALL_THROUGHPUT: i32 = 20 * 2;
+pub const PIPE_NORMAL_THROUGHPUT: i32 = 20 * 6;
+pub const PIPE_SMALL_CAPACITY: i32 = PIPE_SMALL_THROUGHPUT * 20;
+pub const PIPE_NORMAL_CAPACITY: i32 = PIPE_NORMAL_THROUGHPUT * 20;
+
+/// One export pass of a fluid pipe, GTM's
+/// `FluidPipeBlockEntity.distributeFluid`: the pipe gives out at most **half
+/// its capacity** per pass, split over the candidates in proportion to the
+/// room each has, the face it last received from skipped. `rooms` pairs each
+/// candidate face with the room it has; the result pairs each face with the
+/// amount to send it, in the order GTM executes them. A transaction scaled to
+/// zero still tries 1 mB while the pipe holds fluid, and an emptied pipe ends
+/// the pass — GTM's anti-dupe guard.
+#[cfg_attr(
+    not(test),
+    allow(
+        dead_code,
+        reason = "tested pure API; the glue lets the engine move it"
+    )
+)]
+pub fn pipe_distribution(
+    amount: i32,
+    capacity: i32,
+    received: Option<usize>,
+    rooms: &[(usize, i32)],
+) -> Vec<(usize, i32)> {
+    // GTM builds one transaction per candidate: what a simulate-fill of the
+    // candidate would take, capped by what the pipe holds.
+    let transactions: Vec<(usize, i32)> = rooms
+        .iter()
+        .filter(|(face, _)| Some(*face) != received)
+        .filter(|(_, room)| *room > 0)
+        .map(|(face, room)| (*face, (*room).min(amount)))
+        .collect();
+    let available: i32 = transactions.iter().map(|(_, filled)| filled).sum();
+    if available <= 0 {
+        return Vec::new();
+    }
+    // How much of this fluid is available for distribution: half the pipe's
+    // capacity, or all it holds, whichever is less.
+    let max_amount = (capacity / 2).min(amount);
+    let mut out = Vec::new();
+    let mut left = amount;
+    for (face, filled) in &transactions {
+        let mut share = *filled;
+        if available > max_amount {
+            // Distribute based on percentage available space at destination.
+            share = (filled * max_amount / available).max(0);
+        }
+        if share == 0 {
+            if left <= 0 {
+                // No more stored fluid: stop, as GTM's dupe guard does.
+                break;
+            }
+            // The percent was not enough to give at least 1: try 1.
+            share = 1;
+        }
+        let send = share.min(left);
+        if send <= 0 {
+            break;
+        }
+        left -= send;
+        out.push((*face, send));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1870,5 +1949,85 @@ mod tests {
         .clamped();
         assert_eq!(mixer.energy, 0);
         assert_eq!(mixer.progress, MIXER_DURATION);
+    }
+
+    #[test]
+    fn the_bronze_pipe_numbers() {
+        // Bronze's base 20 mB/t times the size multiplier, tank = ×20.
+        assert_eq!(PIPE_SMALL_THROUGHPUT, 40);
+        assert_eq!(PIPE_NORMAL_THROUGHPUT, 120);
+        assert_eq!(PIPE_SMALL_CAPACITY, 800);
+        assert_eq!(PIPE_NORMAL_CAPACITY, 2_400);
+        assert_eq!(PIPE_FREQUENCY, 5);
+    }
+
+    #[test]
+    fn a_full_small_pipe_gives_out_half_its_capacity() {
+        // 800 mB in an 800-mB pipe: one pass exports the 400-mB half.
+        assert_eq!(
+            pipe_distribution(800, PIPE_SMALL_CAPACITY, None, &[(0, 800)]),
+            vec![(0, 400)]
+        );
+        // The normal pipe's half is 1,200.
+        assert_eq!(
+            pipe_distribution(2_400, PIPE_NORMAL_CAPACITY, None, &[(0, 2_400)]),
+            vec![(0, 1_200)]
+        );
+    }
+
+    #[test]
+    fn a_small_fill_goes_whole() {
+        // Below the half-capacity ceiling, the candidate takes all it has room
+        // for: no scaling.
+        assert_eq!(
+            pipe_distribution(100, PIPE_SMALL_CAPACITY, None, &[(0, 800)]),
+            vec![(0, 100)]
+        );
+    }
+
+    #[test]
+    fn the_pass_splits_by_room_share() {
+        // Equal rooms split the half-capacity evenly…
+        assert_eq!(
+            pipe_distribution(800, PIPE_SMALL_CAPACITY, None, &[(0, 400), (1, 400)]),
+            vec![(0, 200), (1, 200)]
+        );
+        // …unequal rooms split it in proportion: 600:200 of 800 available
+        // gives 300:100 of the 400-mB ceiling.
+        assert_eq!(
+            pipe_distribution(800, PIPE_SMALL_CAPACITY, None, &[(0, 600), (1, 200)]),
+            vec![(0, 300), (1, 100)]
+        );
+    }
+
+    #[test]
+    fn the_received_face_is_skipped() {
+        // The face the pipe last received from is left out of the pass.
+        assert_eq!(
+            pipe_distribution(800, PIPE_SMALL_CAPACITY, Some(0), &[(0, 400), (1, 400)]),
+            vec![(1, 400)]
+        );
+    }
+
+    #[test]
+    fn a_zero_share_still_tries_one_millibucket() {
+        // Two candidates each scale to 0 of the 1-mB fill; GTM tries 1 mB on
+        // the first and the emptied pipe ends the pass.
+        assert_eq!(
+            pipe_distribution(1, PIPE_SMALL_CAPACITY, None, &[(0, 10), (1, 10)]),
+            vec![(0, 1)]
+        );
+    }
+
+    #[test]
+    fn an_empty_or_candidateless_pipe_exports_nothing() {
+        assert_eq!(
+            pipe_distribution(0, PIPE_SMALL_CAPACITY, None, &[(0, 800)]),
+            Vec::<(usize, i32)>::new()
+        );
+        assert_eq!(
+            pipe_distribution(800, PIPE_SMALL_CAPACITY, None, &[]),
+            Vec::<(usize, i32)>::new()
+        );
     }
 }
