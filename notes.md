@@ -56,9 +56,11 @@ remote is read-only for the authenticated account:
 - Prepared: the local tag **`gtceu-0.3.0-pre.1`** on the pipe increment (the version
   step is a proposal — the port adds six increments over `gtceu-0.2.1`: tools, alloys,
   the steam tier, the five simple steam machines, the machine UIs, the bronze fluid
-  pipes), the artifact `target/sunrise-mod/gtceu.smod` (sha256 `b28738c0…a3b6b`,
-  353,626 bytes — rebuild after any code change; the hash belongs to the tag's tree
-  only if nothing changes), and the release shape the repo already uses (tag
+  pipes), the artifact `target/sunrise-mod/gtceu.smod` (sha256 `94681fc8…4de17`,
+  354,504 bytes — rebuild after any code change; the hash belongs to the tag's tree
+  only if nothing changes, and the archive bundles this `notes.md`, so its hash line
+  necessarily carries the previous build's value — recompute `sha256sum` at release),
+  and the release shape the repo already uses (tag
   `gtceu-x.y.z`, title `gtceu x.y.z (…)`, one package asset).
 - To publish, once write access exists (a fork under KobiSteve07, or AdLf0208 adding
   the account as a collaborator — **ask before creating a public fork**):
