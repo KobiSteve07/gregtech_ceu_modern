@@ -371,3 +371,64 @@ Operational lessons from this pass:
 - **`gtceu fill` adds, it does not set.** It moved 800 mB into a tank that already
   held 800 (the status math — 800 + 800 − 12 spent = 1,588 — confirmed it). Verify
   spend rates from tank *deltas*, not tank values.
+
+## 14. The machine UIs on Sunrise (2026-12-11)
+
+The ten slot-bearing machines' screens, verified in game on the final (diagnostics-
+removed) build against the same site:
+
+- **Startup**: the three menu types register (`slots` 1/2/3, `data_slots` 3 each);
+  51 unit tests and `cargo sunrise-mod check` pass; an engine-side probe confirmed
+  the parsed declaration reads back as **3** data slots (an earlier "2" was hotbar
+  sprite occlusion in the probe screenshot, not a parse).
+- **`machine_2` (forge hammer)**: the empty-hand right click opens the screen; the
+  bar and the steam gauge tracked the machine **live** mid-run (bar extended
+  2 → 8 → 14 px across three 7-second captures while the tank drained); output-full
+  stall still faithful (63 wheat + 9 > 64 refuses the fourth hay).
+- **The duration fix, measured**: with hay (a 400-tick recipe) the bar completed one
+  operation in **exactly 20 s** — t0 empty, 54% at ~9 s, 90% at ~18 s, wrapped to
+  27% at ~25 s — and the slot math closed (hay 8 → 5, output 9 → 36 wheat = 3×9).
+  The first cut synced the 800-tick table maximum for every machine and ran the bar
+  at half speed; the sync now reads the running recipe's duration, as the status
+  line does.
+- **`machine_1` (boiler)**: steam gauge filled to 98% of the well (the last pixel
+  row is the border — a full 16,000-mB tank renders exactly so), water gauge empty,
+  temperature gauge dark (no fuel, cooled to 0) — all three against `/gtceu status`.
+- **`machine_3` (alloy smelter)**: both input icons drew (copper ×1 at (35,17),
+  tin ×3 at (35,39)), the output slot empty, the bar background unfilled (idle — 1+3
+  is not the 3+1 recipe), and the steam gauge a full #D8D8D8 column (tank 16,000,
+  well fully covered). The mixer was re-placed nowhere: it shares this menu type and
+  UI path with the alloy smelter (and had vanished from the world — see below).
+- **Turbine fallback**: an empty-hand click opens no menu and keeps the action-bar
+  line — `gtceu turbine x=7 y=68 z=0 steam=0/16000 energy=0/2048 progress=0/10
+  water=0/16000`.
+
+How the live numbers ride, after this pass's debugging:
+
+- **Two channels, both needed.** The entity's data slots (`set_data_slots`, the
+  explicit-sizing writer — the per-slot writer is a noop on an entity that was never
+  sized, and the menu type's declaration does not size them) are the **open-time
+  snapshot**; every tick's values are also published to each viewer's open menu via
+  `MenuRef::set_data_slot` (found through `entity.viewers` → `player.container_menu`)
+  — the engine's live channel. Writing the entity's slots issues no notification, a
+  block-state change (`switch_status`) empties the client's copy, and reopening the
+  menu does not re-deliver it: the live push is what keeps a running machine's
+  screen honest. `MenuScreenFrame.data` may also arrive a frame late on a fresh
+  open.
+
+Operational lessons from this pass:
+
+- **The action bar is `actionbar` in `messages`**, not `action_bar` — a wrong key
+  reads as "no message" twice before the raw dump shows it.
+- **Chat lines arrive stale and out of order.** `/gtceu status` echoed pre-insertion
+  state repeatedly; the machine's own container slots (`$CTL screen`, indices
+  100000+) are the ground truth for state, screenshots for the client's view.
+- **Close the menu before a world interact.** With the alloy smelter's screen still
+  open, the interact went to the screen and the turbine click never reached the
+  world — `screen: container` in `state` gives it away.
+- **`ctl tp` can silently no-op** (position unchanged, no error). Use `/tp @s X Y Z`
+  — and check `looking-at` after: tp'ing onto the site's hillside once put the
+  player's head inside a grass block, which breaks every raycast from it.
+- **A machine that vanished is not a bug to chase.** The mixer and the turbine were
+  gone from the world (the §13 site had creepers around); `find-block` confirmed
+  count 0, and the turbine was `setblock`ed back for the fallback test.

@@ -264,6 +264,17 @@ GTM's `registerSimpleSteamMachines` five (`GTMachines.java`, via
 - **Right-click** rejects inputs with no recipe on the machine's table, as the
   macerator's does — so the furnace and the rock crusher refuse everything.
 
+## The machine UIs increment — hand-written code
+
+No assemble tool wrote this increment; the provenance is in the code's own comments
+(`src/machine_ui.rs`) and here:
+
+| File | Modelled on | Note |
+|---|---|---|
+| `data/gtceu/sunrise/menu/machine_{1,2,3}.json` | GTM's per-machine menu registrations (Java, `MachineMenuTypes`) | one menu type per container slot count — 1 (the boiler's fuel slot), 2 (one-in/one-out), 3 (two-in) — each declaring 3 live data slots; the port merges GTM's per-machine types because the screen code keys on slot count, not on GTM's id-per-machine |
+| `src/machine_ui.rs` | GTM's `createUI` layouts | the boiler's three gauges at `SteamBoilerMachine.createUI`'s coordinates (steam x=70, water x=83, temperature x=96, 10×54 at y=26, filled down-to-up, temperature grey-to-orange like GT's heat bar); the workable machines' input-left/output-right/bar-between/gauge-right shape is the port's own, GT-shaped on the vanilla 176×166 panel |
+| `src/lib.rs` (`sync_ui_data`) | GTM's screen data (`IRecipeLogic` progress, tank contents) | the tick writes `[progress, duration, tank-or-buffer]` (the boiler: `[water, steam, temperature]`) to the entity's data slots and to each viewer's open menu; the bar divides by the running recipe's duration |
+
 ## Written by `tools/assemble_content.py`
 
 | File | Rewritten from | Note |
@@ -280,8 +291,9 @@ GTM's `registerSimpleSteamMachines` five (`GTMachines.java`, via
 
 ## What is not carried (and why)
 
-- The **GUI screens** (`createUI`): the slice has no menu (a gap), so no GUI textures
-  travel.
+- The **GUI textures** (`gui/...` widget sprites behind `createUI`): the screens exist
+  as code (above) and draw plain fills over the engine's default panel; GTM's own
+  widget sprites do not travel, so the gauges and the bar read flatter than GT's.
 - The **emissive** overlays (`*_emissive.png`): 26.3 has no `forge_data` block-light
   element; the model is drawn with the overlay and no glow (a deviation).
 - The **material tint**: GT tints its casing and item textures through `tintindex`;

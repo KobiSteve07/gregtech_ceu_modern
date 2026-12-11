@@ -28,6 +28,8 @@
 //! find the tanks and the buffer where they expect them.
 pub mod runtime;
 
+mod machine_ui;
+
 use std::sync::Mutex;
 
 use mod_api::{
@@ -47,7 +49,7 @@ use crate::runtime::{
     MaceratorStep, Mixer, SIMPLE_STEAM_COMPRESSOR as STEAM_COMPRESSOR,
     SIMPLE_STEAM_EXTRACTOR as STEAM_EXTRACTOR, SIMPLE_STEAM_FORGE_HAMMER as STEAM_FORGE_HAMMER,
     SIMPLE_STEAM_FURNACE as STEAM_FURNACE, SIMPLE_STEAM_ROCK_CRUSHER as STEAM_ROCK_CRUSHER,
-    SIMPLE_STEAM_TANK_MB, SimpleSteamMachine, SimpleSteamRecipe,
+    SIMPLE_STEAM_MAX_DURATION, SIMPLE_STEAM_TANK_MB, SimpleSteamMachine, SimpleSteamRecipe,
     STEAM_ALLOY_SMELTER_DURATION, STEAM_ALLOY_SMELTER_TANK_MB,
     STEAM_MACERATOR_CONVERSION, STEAM_MACERATOR_DURATION, STEAM_MACERATOR_TANK_MB, SteamAlloySmelter,
     SteamMacerator, STEAM_TANK_MB, TIN_DUST_ITEM, TIN_INGOT_ITEM, TURBINE_CAPACITY,
@@ -320,7 +322,7 @@ impl Hooks for Mod {
                 inputs: vec![BOILER_FUEL],
                 outputs: vec![],
                 insert_rules: vec![],
-                menu: None,
+                menu: Some("gtceu:machine_1".to_owned()),
             },
         );
         r.block_container(
@@ -331,7 +333,7 @@ impl Hooks for Mod {
                 inputs: vec![MACERATOR_INPUT],
                 outputs: vec![MACERATOR_OUTPUT],
                 insert_rules: vec![],
-                menu: None,
+                menu: Some("gtceu:machine_2".to_owned()),
             },
         );
         r.block_container(
@@ -342,7 +344,7 @@ impl Hooks for Mod {
                 inputs: vec![MIXER_INPUT_A, MIXER_INPUT_B],
                 outputs: vec![MIXER_OUTPUT],
                 insert_rules: vec![],
-                menu: None,
+                menu: Some("gtceu:machine_3".to_owned()),
             },
         );
         r.block_container(
@@ -353,7 +355,7 @@ impl Hooks for Mod {
                 inputs: vec![STEAM_MACERATOR_INPUT],
                 outputs: vec![STEAM_MACERATOR_OUTPUT],
                 insert_rules: vec![],
-                menu: None,
+                menu: Some("gtceu:machine_2".to_owned()),
             },
         );
         r.block_container(
@@ -364,7 +366,7 @@ impl Hooks for Mod {
                 inputs: vec![STEAM_ALLOY_SMELTER_INPUT_A, STEAM_ALLOY_SMELTER_INPUT_B],
                 outputs: vec![STEAM_ALLOY_SMELTER_OUTPUT],
                 insert_rules: vec![],
-                menu: None,
+                menu: Some("gtceu:machine_3".to_owned()),
             },
         );
 
@@ -417,7 +419,7 @@ impl Hooks for Mod {
                     inputs: vec![SIMPLE_STEAM_INPUT],
                     outputs: vec![SIMPLE_STEAM_OUTPUT],
                     insert_rules: vec![],
-                    menu: None,
+                    menu: Some("gtceu:machine_2".to_owned()),
                 },
             );
             let mut tanks = ModFluidTanks::default();
@@ -460,6 +462,10 @@ impl Hooks for Mod {
                 extract_faces: [false; 6],
             },
         );
+
+        // The machine screens: one menu type per container slot count, and a
+        // screen factory for each, drawing the gauges and progress bars.
+        machine_ui::register(r);
     }
 
     /// `/gtceu status|take|fill`: the readout, the output pickup and the
@@ -553,8 +559,17 @@ impl Hooks for Mod {
             return Flow::Cancel;
         };
         let Some(held) = event.click.stack.cloned() else {
-            let line = status_text(host, level, pos, "");
-            let _ = player.action_bar(host, Text::literal(line));
+            // An empty-hand click opens the machine's screen, as a chest opens
+            // on use; the status line's numbers live on the screen's gauges.
+            // A machine without a menu (the turbine) keeps the line.
+            let mut opened = false;
+            if let Some(entity) = host.block_entity(level, pos) {
+                opened = player.open_menu(host, entity).unwrap_or(false);
+            }
+            if !opened {
+                let line = status_text(host, level, pos, "");
+                let _ = player.action_bar(host, Text::literal(line));
+            }
             return Flow::Cancel;
         };
         // GT's hand tools act on the machine instead of inserting into it:
@@ -970,6 +985,12 @@ impl BlockEntityPart for MachinePart {
             }
             _ => {}
         }
+        // The menu's live values: the machine's progress, duration and tank or
+        // buffer, as the three data slots its menu type declares. The turbine
+        // declares no menu and syncs nothing.
+        if let Some(id) = id.as_deref() {
+            sync_ui_data(&mut event.subject, id);
+        }
     }
 }
 
@@ -982,6 +1003,105 @@ fn facing_for_yaw(yaw: f32) -> &'static str {
         2 => "south",
         _ => "west",
     }
+}
+
+/// The machine's live display values, as the three data slots its menu type
+/// declares: `[progress, duration, tank-or-buffer]` for the workable machines
+/// and `[water, steam, temperature]` for the boiler, so an open screen reads
+/// them each frame. The turbine declares no menu and syncs nothing.
+fn sync_ui_data(scope: &mut mod_api::BlockEntityScope<'_>, id: &str) {
+    // The five simple steam machines run recipes of 400 to 800 ticks, so the
+    // bar divides by the running recipe's duration, as the status line reads
+    // it — not by the longest table entry. No input that matches: the machine
+    // holds no progress, so the fallback duration never shows a fill.
+    let simple_duration: Option<i32> = if matches!(
+        id,
+        STEAM_EXTRACTOR | STEAM_COMPRESSOR | STEAM_FORGE_HAMMER | STEAM_FURNACE | STEAM_ROCK_CRUSHER
+    ) {
+        let input = scope
+            .with_view(|view| {
+                view.item_slot(SIMPLE_STEAM_INPUT as u32)
+                    .and_then(|slot| slot.to_owned())
+            })
+            .flatten();
+        input
+            .and_then(|stack| {
+                let host = scope.host();
+                simple_steam_recipe(id, &item_id(host, stack.item()))
+            })
+            .map(|recipe| recipe.duration as i32)
+    } else {
+        None
+    };
+    // `with_view` lends `None` where the entity is gone; the closure's own
+    // `None` marks a machine with no menu (the turbine). Flatten both.
+    let data: Option<[i32; 3]> = scope
+        .with_view(|view| match id {
+            BOILER => Some({
+                let tanks = read_tanks(view.nbt(), 2);
+                [
+                    tank_amount(&tanks, BOILER_WATER, WATER),
+                    tank_amount(&tanks, BOILER_STEAM, STEAM),
+                    read_int(view.nbt(), KEY_TEMPERATURE).max(0),
+                ]
+            }),
+            MACERATOR => Some([
+                read_int(view.nbt(), KEY_PROGRESS).max(0),
+                MACERATOR_DURATION as i32,
+                read_int(view.nbt(), KEY_ENERGY).max(0),
+            ]),
+            MIXER => Some([
+                read_int(view.nbt(), KEY_PROGRESS).max(0),
+                MIXER_DURATION as i32,
+                read_int(view.nbt(), KEY_ENERGY).max(0),
+            ]),
+            STEAM_MACERATOR => Some(steam_machine_data(view, STEAM_MACERATOR_DURATION as i32)),
+            STEAM_ALLOY_SMELTER => {
+                Some(steam_machine_data(view, STEAM_ALLOY_SMELTER_DURATION as i32))
+            }
+            STEAM_EXTRACTOR | STEAM_COMPRESSOR | STEAM_FORGE_HAMMER | STEAM_FURNACE
+            | STEAM_ROCK_CRUSHER => Some(steam_machine_data(
+                view,
+                simple_duration.unwrap_or(SIMPLE_STEAM_MAX_DURATION as i32),
+            )),
+            _ => None,
+        })
+        .flatten();
+    let Some(data) = data else {
+        return;
+    };
+    let Some(entity) = scope.with_view(|view| view.handle()) else {
+        return;
+    };
+    let host = scope.host();
+    // The entity's data slots are the menu's open-time snapshot source: the
+    // explicit sizing writer, since the per-slot writer refuses slots the
+    // entity never sized and the menu type's declaration does not size them.
+    let values: Vec<i32> = data.to_vec();
+    let _ = entity.set_data_slots(host, values);
+    // The live channel: writing the entity's slots issues no notification, so
+    // publish each value to every viewer's open menu, whose `set_data_slot`
+    // sends the change to the client.
+    if let Some(viewers) = entity.viewers(host) {
+        for viewer in viewers {
+            if let Some(menu) = viewer.container_menu(host) {
+                for (slot, value) in data.iter().enumerate() {
+                    let _ = menu.set_data_slot(host, slot, *value);
+                }
+            }
+        }
+    }
+}
+
+/// A steam machine's three display values: its progress, its recipe's doubled
+/// duration and its tank's steam.
+fn steam_machine_data(view: mod_api::BlockEntityView<'_>, duration: i32) -> [i32; 3] {
+    let tanks = read_tanks(view.nbt(), 1);
+    [
+        read_int(view.nbt(), KEY_PROGRESS).max(0),
+        duration,
+        tank_amount(&tanks, 0, STEAM),
+    ]
 }
 
 // ---------------------------------------------------------------------------

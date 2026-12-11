@@ -115,9 +115,13 @@ conduit, and this jar has no cable blockstate in the slice's reach.
   the rest of the steam machines (the LP/HP miners… — the furnace's and the rock
   crusher's empty recipe tables above included), the LV/MV/HV tiers above
   the slice, the battery buffers, transformers.
-- **GUIs and screens** for the eleven machines: there is no `createUI` half here, so
-  inserting is a right click and reading is `/gtceu status` (or the action bar). The
-  machines keep their GT slot/tank shape so a later slice can add the screen.
+- **The turbine's screen**: the ten slot-bearing machines each open a screen (three menu
+  types by slot count — see [`CONTENT.md`](CONTENT.md)); the turbine holds no items, so
+  it declares no menu and an empty-hand click keeps the `/gtceu status` line on the
+  action bar. GTM's own turbine screen shows only tanks, which the action bar carries.
+- **The GUI textures**: the screens draw over the engine's default panel — GT's own
+  `gui/...` widget sprites are not carried, so the gauges and the progress bar are plain
+  fills (a gap, stated in [`CONTENT.md`](CONTENT.md) and in `machine_ui.rs`).
 - **The boiler's ash output**: `SteamSolidBoilerMachine.afterWorking` drops ash/dark ash
   30–50 % of the time; there is no ash item in the slice, so the fuel slot is the only one.
 - **Redstone, muffling, wrenches, the config UI, explosion damage from weather**, the

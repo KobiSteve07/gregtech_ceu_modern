@@ -30,6 +30,7 @@ own `c:ores/iron` holds).
 | `assets/gtceu/lang/` | 1 (`en_us.json`, 76 entries) |
 | `data/gtceu/sunrise/block/` | 12 |
 | `data/gtceu/sunrise/item/` | 58 (1 ore + 11 crafting components + 32 tools + 7 tool ingredients + 7 alloy items) |
+| `data/gtceu/sunrise/menu/` | 3 (the machine menu types: `machine_{1,2,3}`, slots 1/2/3 with 3 data slots each) |
 | `data/gtceu/loot_table/blocks/` | 12 (26.3 `"condition"` shape) |
 | `data/gtceu/recipe/` | 49 (the 11 machine recipes below + 32 tool recipes + 6 alloy recipes) |
 | `data/gtceu/tags/item/crafting_tools/` | 4 (`file`, `hammer`, `screwdriver`, `mortar`) |
@@ -155,11 +156,49 @@ shaped-craft semantics consume the mortar, as observed. GTM's alloy smelter also
 bronze (200 ticks, 16 EU/t) but that machine is not carried; and 7.0.2 has no *steam*
 alloy smelter (the wiki's Steam/Bronze page predates it).
 
+## The machine UIs increment
+
+The ten slot-bearing machines each open a screen on an empty-hand right click, over
+the engine's default 176×166 panel. Three menu types, one per container slot count —
+`data/gtceu/sunrise/menu/machine_{1,2,3}.json`, each `{"slots": N, "data_slots": 3}`:
+`machine_1` for the boiler's one fuel slot, `machine_2` for the one-in/one-out
+machines (the macerator, the steam macerator and the five simple steam machines),
+`machine_3` for the two-in machines (the mixer and the steam alloy smelter). The
+turbine holds no items and declares no menu; its empty-hand click keeps the
+`/gtceu status` line on the action bar (GTM's own turbine screen shows only tanks,
+which the line carries).
+
+The layout is the port's own, GT-shaped: the boiler's three gauges sit at GT's
+`SteamBoilerMachine.createUI` positions (steam x=70, water x=83, temperature x=96,
+each 10×54 at y=26, filled down-to-up, the temperature reading grey-to-orange like
+GT's heat bar); the workable machines put input left, output right, a progress bar
+between and the tank gauge on the right. GTM's own GUI widget sprites
+(`gui/...` textures) are not carried, so the gauges and the bar are plain fills — a
+gap, stated in [`notes.md`](notes.md).
+
+The live numbers ride the menu's three data slots, declared above: the machine's
+tick writes `[progress, duration, tank-or-buffer]` — or the boiler's
+`[water, steam, temperature]` — two ways. The entity's own data slots are the
+open-time snapshot (the engine sizes a menu's client copy from them when the screen
+opens), and every tick's values are also published to each viewer's open menu
+(`MenuRef::set_data_slot`), the engine's live channel — writing the entity's slots
+issues no notification, and a block-state change silently empties the client's copy,
+so the live push is what keeps a running machine's bar and gauge moving. The bar
+divides by the *running recipe's* duration where recipes vary — the five simple
+steam machines run 400 to 800 ticks — as the status line reads it.
+
+Verified in game on the final build: the forge hammer's bar completed one 400-tick
+operation in exactly 20 s (the first cut divided by the 800-tick maximum and ran at
+half speed — found and fixed here), the boiler's steam gauge read full against a
+full tank, the alloy smelter's two input icons and full steam gauge matched
+`/gtceu status`, and the turbine's click kept the action-bar line.
+
 ## What is not there
 
-No GUI textures (the slice has no screen), no emissive overlays (26.3 has no
-`forge_data` block light), no material tint on blocks (a content block cannot name a
-tint source), and none of the mod's other 1,555 blockstates or 2,700 items. Of the
+No GUI textures (the screens draw plain fills over the default panel), no emissive
+overlays (26.3 has no `forge_data` block light), no material tint on blocks (a content
+block cannot name a tint source), and none of the mod's other 1,555 blockstates or
+2,700 items. Of the
 tools: the **power tools** (drills, wrenches, buzzsaws, chainsaws) are not carried —
 they need the EU-charged-item and power-unit system this slice does not carry — and
 the **crowbar** waits on its dye-only recipe. The reasons and the model rewrites are
