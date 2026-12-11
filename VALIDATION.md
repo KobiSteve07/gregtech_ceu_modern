@@ -565,8 +565,11 @@ The three follow-up reports, and what each turned out to be:
 - **The tiers' colours**: the normal pipe's item sprite had been baked ad hoc with a
   different tint than the small pipe's and the block side's. `tools/assemble_pipes.py`
   now bakes both item sprites from the jar's grey in-sprites on the one bronze constant;
-  the three PNGs share a palette pixel-for-pixel (the same bronze-red family in all
-  three, `collections.Counter` over the pixels).
+  the three PNGs share a palette pixel-for-pixel (`collections.Counter` over the
+  pixels). The shade was then corrected on report — the first cut's rose-dark tint came
+  from misreading `0xffc370`'s alpha-leading word, and the player asked for the light
+  bronze: both scripts carry `(0xFF, 0xC3, 0x70)` now, all three sprites re-baked on it,
+  and the pipes read light bronze in game.
 - **Faces against neighbours**: `cullface` is gone from every core and arm face — the
   engine's cullface was the only mechanism that could hide a pipe face because of a
   neighbour block, and with it the reported "face disappears against the block" cannot

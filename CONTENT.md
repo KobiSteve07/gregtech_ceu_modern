@@ -232,8 +232,8 @@ wrench` tag beside the port's hammer tag. The model is a vanilla multipart block
 an always-present core cube plus one arm model per joined side, drawn by the engine's
 six connection properties; the small pipe's arms are GT's 0.375 thickness (blocks 5..11),
 the normal's 0.5 (4..12); the texture is the jar's grey `block/pipe/pipe_side.png` with
-GT bronze multiplied in (`src * c >> 8`) — and both tiers' item sprites come from the
-same bake, so the pipes' colours cannot drift apart. No model face carries `cullface`:
+GT's light bronze `0xffc370` read as RGB multiplied in (`src * c >> 8`) — and both
+tiers' item sprites come from the same bake, so the pipes' colours cannot drift apart. No model face carries `cullface`:
 a pipe face never disappears because a neighbour block stands against it. The connections
 themselves are the engine's `connects_to: "#gtceu:fluid_pipes"` on the
 `minecraft:chorus_plant` template with `thickness` and `properties.occludes: false`

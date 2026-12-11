@@ -41,7 +41,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JAR = "/tmp/opencode/gtm-7.0.2.jar"
 
 MACHINE = "lp_steam_macerator"
-BRONZE = (0xC3, 0x70, 0x70)  # GT bronze main colour, 0xffc370 minus alpha
+BRONZE = (0xFF, 0xC3, 0x70)  # GT bronze 0xffc370 read as RGB — the light bronze
 
 
 def write(rel: str, text: str) -> None:

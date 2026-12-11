@@ -210,8 +210,11 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
   small pipe's item sprite with the port bronze while the normal pipe's item had been
   baked ad hoc with a different tint. `tools/assemble_pipes.py` now bakes **both** item
   sprites from the jar's grey in-sprites on the one constant, so the small item, the
-  normal item and the block side share a palette (verified pixel-for-pixel: the same
-  bronze-red family in all three).
+  normal item and the block side share a palette (verified pixel-for-pixel). The shade
+  itself was then corrected on report: the first cut misread `0xffc370`'s alpha-leading
+  word and tinted the pipes rose-dark; both scripts now carry GT's light bronze read as
+  RGB, `(0xFF, 0xC3, 0x70)`, and all three sprites were re-baked on it (confirmed in
+  game). The machines keep their jar textures untinted, so nothing else moved.
 - **A pipe face went missing against a neighbour block** (reported): the engine's
   `cullface` was the only mechanism that could hide a pipe face because of a neighbour,
   so it is gone from every core and arm face. A full neighbour hides the face anyway and

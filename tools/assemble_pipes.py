@@ -46,9 +46,11 @@ import zipfile
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JAR = "/tmp/opencode/gtm-7.0.2.jar"
 
-# The port's bronze for pipes, as assemble_steam.py bakes them: GT bronze
-# 0xffc370's channels, `src * c >> 8`.
-BRONZE = (0xC3, 0x70, 0x70)
+# The pipes' bronze, as assemble_steam.py bakes them: GT bronze 0xffc370
+# read as RGB (the light bronze), `src * c >> 8`. The first cut misread the
+# alpha-leading word and tinted the pipes rose-dark; the player asked for
+# the lighter bronze, which is what both scripts carry now.
+BRONZE = (0xFF, 0xC3, 0x70)
 
 PIPES = {
     # id suffix: (GTM size name, arm half-thickness in sixteenths)
