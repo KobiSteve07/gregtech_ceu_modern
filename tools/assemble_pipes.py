@@ -12,13 +12,14 @@ pipe blocks themselves, one id per pipe, and records the merge as a deviation.
 What the increment writes, per pipe (small and normal):
 
 - the block declaration — a `PipeBlock` on the `minecraft:chorus_plant` template,
-  joining `#gtceu:fluid_pipes` (iron-block hardness 5 and resistance 6, as GTM's
-  iron-block start), with `occludes: false` so a pipe never hides its neighbours'
-  faces and a `thickness` for its outline and collision;
+  joining `#gtceu:pipe_connections` (iron-block hardness 5 and resistance 6, as
+  GTM's iron-block start), with `occludes: false` so a pipe never hides its
+  neighbours' faces and a `thickness` for its outline and collision;
 - a multipart blockstate and a core-plus-arms model set — GTM's pipe model is a
   dynamic shape with per-connection arms; the chorus template gives the pipe its
-  six side properties, the engine joins each to a neighbouring pipe, and the
-  blockstate applies one arm model per joined side over an always-present core.
+  six side properties, the engine joins each to a neighbouring pipe or to a block
+  in the join tag, and the blockstate applies one arm model per joined side over
+  an always-present core.
   The small pipe's arms are GT's 0.375 thickness (blocks 5..11), the normal's
   0.5 (4..12); the texture is the jar's grey `block/pipe/pipe_side.png` with GT
   bronze multiplied in, `src * c >> 8`, the same bake as the item's.
@@ -210,7 +211,7 @@ def main() -> None:
                 "default_state": {},
                 "item": True,
                 "template": "minecraft:chorus_plant",
-                "connects_to": "#gtceu:fluid_pipes",
+                "connects_to": "#gtceu:pipe_connections",
                 "thickness": 16 - 2 * c,
                 "properties": {
                     "explosion_resistance": 6.0,
@@ -292,14 +293,33 @@ def main() -> None:
         {"replace": False, "values": ["gtceu:bronze_wrench", "gtceu:iron_wrench"]},
     )
 
-    # -- the block tag the pipes join: each pipe joins the other -------------
+    # -- the block tag the pipes join -----------------------------------------
+    # GTM's `FluidPipeBlockEntity.canAttachTo` attaches a pipe side to any
+    # neighbour with a fluid handler on that face (pipe-to-pipe joining is the
+    # net's own); the engine's `connects_to` tag is the port's stand-in, so the
+    # tag holds the pipes plus every fluid-handler block: the boiler, the
+    # turbine and the eight steam machines.
     write_json(
-        "data/gtceu/tags/block/fluid_pipes.json",
+        "data/gtceu/tags/block/pipe_connections.json",
         {
             "replace": False,
-            "values": ["gtceu:bronze_pipe_small_fluid", "gtceu:bronze_pipe_normal_fluid"],
+            "values": [
+                "gtceu:bronze_pipe_small_fluid",
+                "gtceu:bronze_pipe_normal_fluid",
+                "gtceu:lp_steam_solid_boiler",
+                "gtceu:lv_steam_turbine",
+                "gtceu:lp_steam_macerator",
+                "gtceu:lp_steam_alloy_smelter",
+                "gtceu:lp_steam_extractor",
+                "gtceu:lp_steam_compressor",
+                "gtceu:lp_steam_forge_hammer",
+                "gtceu:lp_steam_furnace",
+                "gtceu:lp_steam_rock_crusher",
+            ],
         },
     )
+    # The first cut's tag, superseded by the one above.
+    remove("data/gtceu/tags/block/fluid_pipes.json")
 
     # -- the lang: the blocks wear the items' names --------------------------
     lang_path = os.path.join(REPO, "assets/gtceu/lang/en_us.json")

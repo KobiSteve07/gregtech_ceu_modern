@@ -337,6 +337,34 @@ net's `LevelFluidPipeNet` bookkeeping — the port's pipes are per-block tanks w
 adjacency scan, which reproduces GT's observable flow (verified live: boiler → pipe →
 macerator and turbine; bucket → pipe → boiler).
 
+## The connection increment — pipes join the fluid-handler blocks
+
+The request was for pipes to connect to boiler blocks and steam machines, and GTM's
+rule is the fluid handler: `FluidPipeBlockEntity.canAttachTo`
+(`common/blockentity/FluidPipeBlockEntity.java`) refuses an adjacent fluid pipe —
+the net joins pipes itself — and otherwise answers
+`GTTransferUtils.hasAdjacentFluidHandler(level, pos, side)`, so a side attaches to a
+neighbour with a fluid handler on that face. The port's handler blocks are the boiler
+(`IO.IN` water / `IO.OUT` steam), the turbine (steam + distilled water) and the eight
+steam machines' input tanks; the electric machines carry none and join nothing.
+
+- **The declaration**: `data/gtceu/tags/block/pipe_connections.json` (the first cut's
+  pipes-only `fluid_pipes` is gone) holds the two pipes plus the nine handler blocks,
+  and both pipe declarations carry `connects_to: "#gtceu:pipe_connections"` — the
+  engine's chorus-template mechanism, whose `pipe_connects` is "same block, or the
+  neighbour in the tag". The compiled behaviour resolves it and the engine's headless
+  mod-content test passes on the same declaration shape.
+- **The runtime**: in world the engine's direction properties did not follow the tag
+  (flags reset on replacement, updated only in the trigger direction, and a fresh
+  pipe above the boiler kept `down=false` with the boiler in the tag), so the port
+  computes the connections the way GTM computes them — in mod code: `pipe_connections`
+  in `src/lib.rs` masks the six neighbour lookups against `PIPE_JOIN_BLOCKS` on every
+  pipe tick and writes only the disagreeing direction properties, which the multipart
+  arms condition on.
+
+Not carried, as before: the shutters (one-way pipe sides), covers, hazards and the
+multi-pipes.
+
 ## What is not carried (and why)
 
 - The **GUI textures** (`gui/...` widget sprites behind `createUI`): the screens exist

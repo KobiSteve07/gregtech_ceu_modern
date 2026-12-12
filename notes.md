@@ -24,6 +24,13 @@ stays as a fallback). Operational notes for the Sunrise side, learned the hard w
   `libgtceu.so` from the old version dir and silently ignores the installed smod (new
   items resolve as "Unknown item"). The launcher asks about the unreviewed native mod
   each run; `--trust-native-code` covers it and works detached.
+- **Headed mode when the session is unlocked.** Check first: `loginctl show-session
+  "$XDG_SESSION_ID" -p LockedHint` (or look for a locker process); with `LockedHint=no`
+  the relaunch can drop `--offscreen` and run a real window. A headed window starts
+  paused on lost focus — `resume` plus `window-focus true` clears it — and the
+  `pause_menu` debug flag can stay True while the world ticks at 20 t/s, so read the
+  tick counter, not the flag, to tell a paused game from a stale one. Fall back to
+  `--offscreen` whenever the session may be locked.
 - **Use `--offscreen` (or `--headless`) whenever the login session may be locked.** A
   locked session hides the window, winit stops delivering frame callbacks, the frame
   loop stalls after frame 1, and the client never pumps network events — the join hangs
@@ -199,13 +206,20 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
    `gtceu:bronze_pipe_small_fluid` / `gtceu:bronze_pipe_normal_fluid` as ingredient ids,
    so those two ids are the pipe blocks themselves — one id per pipe, the data-side item
    declaration dropped and the item generated from the block's `"item": true`.
-8. **The pipe joins only pipes, visually.** GTM's pipe model is a dynamic shape whose
-   arms appear per connection; the port's pipes join through the engine's `connects_to`
-   to the `#gtceu:fluid_pipes` tag and draw one arm per joined side (multipart blockstate:
-   core cube plus arms, small 5..11, normal 4..12 thick). A pipe against a machine shows
-   no arm even though flow reaches the machine — the connection states are pipe-to-pipe
-   only, where GT's own states are pipe-to-pipe too; shutters, covers, hazards and
-   multi-pipes remain gaps (above).
+8. **The pipe joins pipes and the fluid-handler blocks.** GTM's pipe model is a dynamic
+   shape whose arms appear per connection; the port's pipes draw one arm per joined side
+   (multipart blockstate: core cube plus arms, small 5..11, normal 4..12 thick) and join
+   the other pipe plus the nine fluid-handler blocks — the boiler, the turbine and the
+   eight steam machines — after GTM's `canAttachTo` rule (a side attaches to a neighbour
+   with a fluid handler on that face). The declaration is the engine's `connects_to` tag
+   (`#gtceu:pipe_connections`), but the engine's in-world direction properties did not
+   follow it (flags reset on block replacement, updated only in the trigger direction),
+   so the port computes the connections in mod code on every pipe tick and writes the
+   disagreeing direction properties; shutters, covers, hazards and multi-pipes remain
+   gaps (above). One hand-placement gap stays: the port's machine click handler claims
+   every click on a machine, so a pipe in hand is not placed against a machine the way
+   GTM's insert-then-pass would do it — pipes reach machines by ground placement and
+   join by the per-tick pass.
 9. **The pipe has no per-pipe export phase.** GTM offsets each pipe's five-tick cycle by
    a random `RNG.nextInt(20)` so a long line does not synchronise; the port's `pipe_ticks`
    starts at 0, so every pipe passes on the same ticks. The cadence (every 5) and the

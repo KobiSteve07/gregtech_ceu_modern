@@ -1051,10 +1051,79 @@ impl BlockEntityPart for MachinePart {
     }
 }
 
+/// The pipe's six sides, in bit order, each with the blockstate property its
+/// multipart arms condition on — the engine's own `direction_prop` names.
+const PIPE_SIDES: [(Direction, &str); 6] = [
+    (Direction::Down, "down"),
+    (Direction::Up, "up"),
+    (Direction::North, "north"),
+    (Direction::South, "south"),
+    (Direction::West, "west"),
+    (Direction::East, "east"),
+];
+
+/// The blocks a pipe side joins: the other pipe, and every block with a fluid
+/// handler — GTM's `FluidPipeBlockEntity.canAttachTo` attaches a side to a
+/// neighbour with an adjacent fluid handler (`GTTransferUtils
+/// .hasAdjacentFluidHandler`), pipe-to-pipe joining being the net's own, and
+/// the port's handler blocks are exactly the boiler, the turbine and the eight
+/// steam machines. Same list as `data/gtceu/tags/block/pipe_connections.json`.
+const PIPE_JOIN_BLOCKS: [&str; 11] = [
+    PIPE_SMALL,
+    PIPE_NORMAL,
+    BOILER,
+    TURBINE,
+    STEAM_MACERATOR,
+    STEAM_ALLOY_SMELTER,
+    STEAM_EXTRACTOR,
+    STEAM_COMPRESSOR,
+    STEAM_FORGE_HAMMER,
+    STEAM_FURNACE,
+    STEAM_ROCK_CRUSHER,
+];
+
+/// The pipe's connection states, computed the way GTM computes them: in the
+/// mod's own code, not from the engine's `connects_to` pass, which this engine
+/// build resolves unreliably for content blocks (the tag compiles and the
+/// headless tests pass, but in world the direction properties do not follow
+/// it). Every pipe tick compares the six neighbour lookups against the
+/// blockstate's direction properties and writes only the sides that disagree,
+/// so neither a missing arm nor an engine rewrite can leave a stale state;
+/// the multipart blockstate then draws or drops the arm per property.
+fn pipe_connections(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
+    let mut mask = 0u8;
+    for (bit, (face, _)) in PIPE_SIDES.iter().enumerate() {
+        let normal = face.normal();
+        let target = [pos[0] + normal[0], pos[1] + normal[1], pos[2] + normal[2]];
+        let joined = block_at(host, level, target)
+            .as_deref()
+            .is_some_and(|id| PIPE_JOIN_BLOCKS.contains(&id));
+        if joined {
+            mask |= 1 << bit;
+        }
+    }
+    for (bit, (_, prop)) in PIPE_SIDES.iter().enumerate() {
+        let want = (mask >> bit) & 1 == 1;
+        let have = level
+            .block_property(host, pos, *prop)
+            .as_deref()
+            .is_some_and(|value| value == "true");
+        if want != have {
+            let _ = level.set_block_property(
+                host,
+                pos,
+                *prop,
+                if want { "true" } else { "false" },
+                BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+            );
+        }
+    }
+}
+
 /// The pipe's part: no placement facing (a pipe has no `facing`), and one
-/// subscription that queues the pipe's export pass every tick — the pass
-/// itself runs at `level_tick_post`, after every machine's tick, on GT's
-/// five-tick cycle.
+/// subscription that keeps the pipe's connection states and queues its export
+/// pass every tick — the export pass itself runs at `level_tick_post`, after
+/// every machine's tick, on GT's five-tick cycle.
 struct PipePart;
 
 #[mod_api::sunrise_part]
@@ -1076,6 +1145,8 @@ impl BlockEntityPart for PipePart {
         else {
             return;
         };
+        let host = event.subject.host();
+        pipe_connections(host, level, pos);
         queue_push(level, pos, Push::Pipe);
     }
 }

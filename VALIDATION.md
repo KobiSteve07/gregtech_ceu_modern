@@ -684,3 +684,55 @@ machine's slots after the player's inventory (the boiler's fuel slot is 100000),
 `click-slot` moves the cursor stack, so the coal had to be picked up from its hotbar
 slot first. `say` writes to the action bar, not chat, which is where the fill messages
 read from.
+
+## 20. The pipes connect to the boiler and the steam machines (2026-12-11)
+
+The request: a pipe should connect — in state and in looks — to boiler blocks and
+steam machines, not only pipe-to-pipe.
+
+Grounding: GTM's `FluidPipeBlockEntity.canAttachTo`
+(`common/blockentity/FluidPipeBlockEntity.java`) answers false for an adjacent fluid
+pipe — the net joins pipes itself — and otherwise `GTTransferUtils.hasAdjacentFluidHandler
+(level, pos, side)`: a side attaches to a neighbour that has a fluid handler on that
+face. The port's fluid-handler blocks are exactly the boiler, the turbine and the eight
+steam machines (the electric machines carry none), and the wiki's placement page agrees
+that a pipe placed against a machine ends up connected to it.
+
+What the increment does:
+
+- **The join tag**: `data/gtceu/tags/block/pipe_connections.json` now holds the two
+  pipes plus the nine handler blocks (the first cut's `fluid_pipes`, pipes only, is
+  gone), and both pipe declarations carry `connects_to: "#gtceu:pipe_connections"`.
+  The engine's own mechanism for this is the chorus template's `connects_to`:
+  `pipe_connects` is "same block, or the neighbour in the tag". The compiled behaviour
+  cache resolves it (class `PipeBlock`, the tag with its eleven members, and the
+  engine's headless mod-content test passes on the same declaration shape) — but in
+  world the direction properties did not follow it: flags appeared and vanished across
+  sessions and placements (a setblock replacement reset a pipe to all-false, a
+  neighbour update set only the trigger direction, and a fresh pipe above the boiler
+  kept `down=false` with the boiler in the tag). Recorded as an engine quirk and an
+  upstream-report candidate.
+- **The port computes the connections**, the way GTM computes them, in mod code:
+  `pipe_connections` runs on every pipe tick, masks the six neighbour lookups against
+  `PIPE_JOIN_BLOCKS` (the tag's list, in code) and writes only the disagreeing
+  direction properties with `set_block_property` (`NEIGHBORS | CLIENTS`). The
+  multipart arms follow the properties, and an engine rewrite cannot leave a stale
+  state because the pass re-reads the properties every tick.
+
+Verified in game (headed session, world "Gtceu Test"):
+
+- 9,68,1, boiler to its north: `north=true` beside its pipe joins south/up/west.
+- 6,68,1, the LP steam macerator to its north: `north=true`; 7,68,1, the steam
+  turbine: `north=true`.
+- 11,68,1 beside the lv electric macerator: all false — the electric machine has no
+  fluid handler and joins nothing, as GT's does not.
+- Screenshot: the run joins the machines with arms, cores and arms meeting the hulls.
+- `cargo test` 58/58; `cargo sunrise-mod check` exit 0.
+
+Session notes: the user asked for headed mode while the laptop is unlocked; `loginctl`
+reported `LockedHint=no` on the active Wayland session, so the relaunch dropped
+`--offscreen`. The headed window starts paused on lost focus (`resume` plus
+`window-focus true` clears it, and the `pause_menu` debug flag stayed True while the
+world ticked at 20 t/s — stale). `place` needs a target cell and refuses a machine
+block; `interact` and the machine arms of `right_click_block` claim machine clicks, so
+a pipe in hand does not place against a machine by hand.

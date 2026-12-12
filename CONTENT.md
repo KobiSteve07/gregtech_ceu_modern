@@ -306,6 +306,25 @@ GTM's own water source for pipes is the primitive water pump's output hatch (a
 multiblock this slice does not carry), and the wiki's shutters (one-way pipe sides) are
 not carried either; the bucket is the port's fluid-container idiom.
 
+## The connection increment (2026-12-11)
+
+A pipe now joins the boiler, the turbine and the eight steam machines, not only
+another pipe — GTM's `canAttachTo` attaches a side to a neighbour with a fluid
+handler on that face, and the port's handler blocks are exactly those nine:
+
+- the join tag is `data/gtceu/tags/block/pipe_connections.json` (the pipes-only
+  `fluid_pipes` is gone), holding the two pipes plus the nine handler blocks, and both
+  pipe declarations carry `connects_to: "#gtceu:pipe_connections"`;
+- the engine's in-world direction properties did not follow that tag, so the port
+  computes the connections itself, the way GTM does, in mod code: every pipe tick
+  masks its six neighbour lookups against the join list and writes the disagreeing
+  direction properties, which the multipart arms condition on — an electric machine
+  beside a pipe joins nothing, as GT's does not.
+
+Verified in game: the pipes beside the boiler, the macerator and the turbine carry
+`north=true` beside their pipe joins, the pipe beside the lv macerator carries none,
+and the run draws its arms into the machines.
+
 ## What is not there
 
 No GUI textures (the screens draw plain fills over the default panel), no emissive

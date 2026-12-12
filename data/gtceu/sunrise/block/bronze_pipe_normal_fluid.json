@@ -2,7 +2,7 @@
   "default_state": {},
   "item": true,
   "template": "minecraft:chorus_plant",
-  "connects_to": "#gtceu:fluid_pipes",
+  "connects_to": "#gtceu:pipe_connections",
   "thickness": 8,
   "properties": {
     "explosion_resistance": 6.0,
