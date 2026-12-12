@@ -46,7 +46,8 @@ use crate::runtime::{
     BRONZE_DUST_ITEM, BRONZE_INGOT_ITEM, COPPER_DUST_ITEM, COPPER_INGOT_ITEM, MACERATOR_CAPACITY,
     MACERATOR_CRUSHED, MACERATOR_DURATION, MACERATOR_EUT, MAX_TEMPERATURE, MIXER_BRONZE_DUST,
     MIXER_CAPACITY, MIXER_COPPER_DUST, MIXER_DURATION, MIXER_EUT, MIXER_TIN_DUST, Macerator,
-    MaceratorStep, Mixer, SIMPLE_STEAM_COMPRESSOR as STEAM_COMPRESSOR,
+    MaceratorStep, Mixer, PUMP_CYCLE_TICKS, PUMP_STEAM_PER_OPERATION, PUMP_TANK_MB,
+    PUMP_WATER_PER_OPERATION, SIMPLE_STEAM_COMPRESSOR as STEAM_COMPRESSOR,
     SIMPLE_STEAM_EXTRACTOR as STEAM_EXTRACTOR, SIMPLE_STEAM_FORGE_HAMMER as STEAM_FORGE_HAMMER,
     SIMPLE_STEAM_FURNACE as STEAM_FURNACE, SIMPLE_STEAM_ROCK_CRUSHER as STEAM_ROCK_CRUSHER,
     SIMPLE_STEAM_MAX_DURATION, SIMPLE_STEAM_TANK_MB, SimpleSteamMachine, SimpleSteamRecipe,
@@ -65,6 +66,10 @@ const MACERATOR: &str = "gtceu:lv_macerator";
 const MIXER: &str = "gtceu:lv_mixer";
 const STEAM_MACERATOR: &str = "gtceu:lp_steam_macerator";
 const STEAM_ALLOY_SMELTER: &str = "gtceu:lp_steam_alloy_smelter";
+// The LP steam pump — GTM carries no steam pump; the port grounds one in
+// GTM's electric `PumpMachine` (a world-water source, a buffered tank, an
+// auto-output face), in the `lp_steam` family. See `tools/assemble_pump.py`.
+const PUMP: &str = "gtceu:lp_steam_pump";
 // The two bronze fluid pipes. GTM registers a pipe block per material and
 // size (`bronze_small_fluid_pipe`); the port does not carry the material
 // system, and its machine recipes already consume the tag-prefix item ids,
@@ -100,12 +105,17 @@ const KEY_ACTIVE: &str = "active";
 // pass skips, as GTM's `lastReceivedFrom` does. `-1` is "no face".
 const KEY_PIPE_TICKS: &str = "pipe_ticks";
 const KEY_PIPE_RECEIVED: &str = "pipe_received";
+// The pump's saved key: its tick counter, on GTM's eighty-tick pump cycle.
+const KEY_PUMP_TICKS: &str = "pump_ticks";
 
 // Tank indices, in the order the `fluids` list holds them.
 const BOILER_WATER: usize = 0;
 const BOILER_STEAM: usize = 1;
 const TURBINE_STEAM: usize = 0;
 const TURBINE_WATER: usize = 1;
+// The pump's two tanks: the family's steam input and GTM's pump-cache water.
+const PUMP_STEAM: usize = 0;
+const PUMP_WATER: usize = 1;
 
 // Slot indices.
 const BOILER_FUEL: usize = 0;
@@ -282,6 +292,7 @@ fn is_machine(block: &str) -> bool {
             | STEAM_FORGE_HAMMER
             | STEAM_FURNACE
             | STEAM_ROCK_CRUSHER
+            | PUMP
     )
 }
 
@@ -322,6 +333,7 @@ impl Hooks for Mod {
             .block_entity_type("lp_steam_alloy_smelter")
             .blocks(&[STEAM_ALLOY_SMELTER])
             .build();
+        let pump = r.block_entity_type("lp_steam_pump").blocks(&[PUMP]).build();
         // One pipe type for both bronze pipes: the tick reads the block id to
         // find the pipe's capacity, as the machines' tick reads it to find
         // their machine.
@@ -336,6 +348,7 @@ impl Hooks for Mod {
         let _ = r.block_entity_part(&mixer, MachinePart);
         let _ = r.block_entity_part(&steam_macerator, MachinePart);
         let _ = r.block_entity_part(&steam_alloy_smelter, MachinePart);
+        let _ = r.block_entity_part(&pump, MachinePart);
         let _ = r.block_entity_part(&pipe, PipePart);
 
         let boiler_block = r.block_key(BOILER);
@@ -344,6 +357,7 @@ impl Hooks for Mod {
         let mixer_block = r.block_key(MIXER);
         let steam_macerator_block = r.block_key(STEAM_MACERATOR);
         let steam_alloy_smelter_block = r.block_key(STEAM_ALLOY_SMELTER);
+        let pump_block = r.block_key(PUMP);
         let all = |count: usize| -> Vec<usize> { (0..count).collect() };
 
         // `native_block_entity_container`: the boiler's fuel slot, the
@@ -404,6 +418,20 @@ impl Hooks for Mod {
                 menu: Some("gtceu:machine_3".to_owned()),
             },
         );
+        // The pump holds no items — GTM's pump carries no item slots, only its
+        // cache tank — so its container is empty and its screen is the
+        // zero-slot `machine_0`: the two tank gauges and nothing else.
+        r.block_container(
+            &pump_block,
+            ModContainer {
+                slots: 0,
+                faces: std::array::from_fn(|_| vec![]),
+                inputs: vec![],
+                outputs: vec![],
+                insert_rules: vec![],
+                menu: Some("gtceu:machine_0".to_owned()),
+            },
+        );
 
         // `native_block_entity_fluids`: the boiler's water + steam tanks and
         // the turbine's steam + distilled water, as `IO.IN`/`IO.OUT`.
@@ -431,6 +459,15 @@ impl Hooks for Mod {
         steam_alloy_smelter_tanks.inputs = vec![STEAM_ALLOY_SMELTER_STEAM];
         steam_alloy_smelter_tanks.outputs = vec![];
         r.block_fluids(&steam_alloy_smelter_block, steam_alloy_smelter_tanks);
+        // The pump's two tanks: the family's steam input and GTM's pump-cache
+        // water, `IO.OUT` — the water the pump pulls from the world and gives
+        // to its output face.
+        let mut pump_tanks = ModFluidTanks::default();
+        pump_tanks.tanks = vec![PUMP_TANK_MB, PUMP_TANK_MB];
+        pump_tanks.faces = std::array::from_fn(|_| all(2));
+        pump_tanks.inputs = vec![PUMP_STEAM];
+        pump_tanks.outputs = vec![PUMP_WATER];
+        r.block_fluids(&pump_block, pump_tanks);
 
         // The five `registerSimpleSteamMachines` machines — extractor,
         // compressor, forge hammer, furnace and rock crusher — share the
@@ -1040,6 +1077,7 @@ impl BlockEntityPart for MachinePart {
             Some(STEAM_ROCK_CRUSHER) => {
                 tick_steam_simple(&mut event.subject, STEAM_ROCK_CRUSHER)
             }
+            Some(PUMP) => tick_pump(&mut event.subject),
             _ => {}
         }
         // The menu's live values: the machine's progress, duration and tank or
@@ -1066,9 +1104,11 @@ const PIPE_SIDES: [(Direction, &str); 6] = [
 /// handler — GTM's `FluidPipeBlockEntity.canAttachTo` attaches a side to a
 /// neighbour with an adjacent fluid handler (`GTTransferUtils
 /// .hasAdjacentFluidHandler`), pipe-to-pipe joining being the net's own, and
-/// the port's handler blocks are exactly the boiler, the turbine and the eight
-/// steam machines. Same list as `data/gtceu/tags/block/pipe_connections.json`.
-const PIPE_JOIN_BLOCKS: [&str; 11] = [
+/// the port's handler blocks are exactly the boiler, the turbine, the eight
+/// steam machines and the pump (its water tank is the handler GTM's pump
+/// carries on its output face). Same list as
+/// `data/gtceu/tags/block/pipe_connections.json`.
+const PIPE_JOIN_BLOCKS: [&str; 12] = [
     PIPE_SMALL,
     PIPE_NORMAL,
     BOILER,
@@ -1080,6 +1120,7 @@ const PIPE_JOIN_BLOCKS: [&str; 11] = [
     STEAM_FORGE_HAMMER,
     STEAM_FURNACE,
     STEAM_ROCK_CRUSHER,
+    PUMP,
 ];
 
 /// The pipe's connection states, computed the way GTM computes them: in the
@@ -1163,9 +1204,10 @@ fn facing_for_yaw(yaw: f32) -> &'static str {
 }
 
 /// The machine's live display values, as the three data slots its menu type
-/// declares: `[progress, duration, tank-or-buffer]` for the workable machines
-/// and `[water, steam, temperature]` for the boiler, so an open screen reads
-/// them each frame. The turbine declares no menu and syncs nothing.
+/// declares: `[progress, duration, tank-or-buffer]` for the workable machines,
+/// `[water, steam, temperature]` for the boiler and `[water, steam, cycle]`
+/// for the pump, so an open screen reads them each frame. The turbine declares
+/// no menu and syncs nothing.
 fn sync_ui_data(scope: &mut mod_api::BlockEntityScope<'_>, id: &str) {
     // The five simple steam machines run recipes of 400 to 800 ticks, so the
     // bar divides by the running recipe's duration, as the status line reads
@@ -1221,6 +1263,14 @@ fn sync_ui_data(scope: &mut mod_api::BlockEntityScope<'_>, id: &str) {
                 view,
                 simple_duration.unwrap_or(SIMPLE_STEAM_MAX_DURATION as i32),
             )),
+            PUMP => Some({
+                let tanks = read_tanks(view.nbt(), 2);
+                [
+                    tank_amount(&tanks, PUMP_WATER, WATER),
+                    tank_amount(&tanks, PUMP_STEAM, STEAM),
+                    read_int(view.nbt(), KEY_PUMP_TICKS).max(0) % PUMP_CYCLE_TICKS as i32,
+                ]
+            }),
             _ => None,
         })
         .flatten();
@@ -1259,6 +1309,146 @@ fn steam_machine_data(view: mod_api::BlockEntityView<'_>, duration: i32) -> [i32
         duration,
         tank_amount(&tanks, 0, STEAM),
     ]
+}
+
+// ---------------------------------------------------------------------------
+// The LP steam pump
+// ---------------------------------------------------------------------------
+
+/// The pump's tick, GTM's `PumpMachine.update`: on the eighty-tick cycle it
+/// spends the water block below for a bucket into the cache — GTM drains the
+/// source and sets the block to air — and every tick it gives the cache out to
+/// the face the pump's `facing` names, `cache.exportToNearby`.
+fn tick_pump(scope: &mut mod_api::BlockEntityScope<'_>) {
+    let Some((pos, level, active)) = scope.with_view(|view| {
+        (
+            view.position(),
+            view.level(),
+            read_active(view.nbt()),
+        )
+    }) else {
+        return;
+    };
+    let host = scope.host();
+    // A halted pump does nothing and shows idle, as GT's `setActive(false)`.
+    if !active {
+        switch_status(host, level, pos, false);
+        return;
+    }
+    let Some(mut data) = entity_data(host, level, pos) else {
+        return;
+    };
+    let mut tanks = read_tanks(&data, 2);
+    let ticks = read_int(&data, KEY_PUMP_TICKS) + 1;
+    write_int(&mut data, KEY_PUMP_TICKS, ticks);
+
+    let steam = tank_amount(&tanks, PUMP_STEAM, STEAM);
+    let water = tank_amount(&tanks, PUMP_WATER, WATER);
+    let room = (PUMP_TANK_MB - water).max(0);
+    let below = [pos[0], pos[1] - 1, pos[2]];
+    let water_below = block_at(host, level, below).as_deref() == Some(WATER);
+    // GTM's cycle: `getOffsetTimer() % getPumpingCycleLength() == 0` — eighty
+    // ticks at LV, one pump per cycle (`pumpsPerCycle` = 80 / 80). Each pump
+    // spends `V[LV] * 2` = 32 EU, which the family's 1 mB/EU reads as 32 mB of
+    // steam, for one source block's 1000 mB of water.
+    let ready = water_below
+        && steam >= PUMP_STEAM_PER_OPERATION
+        && room >= PUMP_WATER_PER_OPERATION;
+    if ticks % PUMP_CYCLE_TICKS as i32 == 0 && ready {
+        // Spend the water block below, as GTM's `setBlockAndUpdate(pos, AIR)`.
+        if let Some(air) = host.block_state_id("minecraft:air") {
+            let _ = level.set_block(
+                host,
+                below,
+                air,
+                BlockUpdateFlags::NEIGHBORS | BlockUpdateFlags::CLIENTS,
+            );
+        }
+        set_tank(&mut tanks, PUMP_WATER, WATER, water + PUMP_WATER_PER_OPERATION);
+        set_tank(&mut tanks, PUMP_STEAM, STEAM, steam - PUMP_STEAM_PER_OPERATION);
+    }
+    write_tanks(&mut data, &tanks);
+    merge_data(host, level, pos, data);
+
+    // GTM's auto-output, every tick: the cache goes out the front face.
+    push_pump_water(host, level, pos);
+
+    // The pump shows working while it can pump — water below, steam in the
+    // tank, room in the cache — not only on the cycle tick.
+    switch_status(host, level, pos, ready);
+}
+
+/// The pump's auto-output, GTM's `cache.exportToNearby(getOutputFacingFluids())`:
+/// the water in the cache goes out the face the pump's `facing` names, to a
+/// pipe's tank or the boiler's water tank — the port's two water takers.
+fn push_pump_water(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
+    if block_at(host, level, pos).as_deref() != Some(PUMP) {
+        return;
+    }
+    let Some(mut from) = entity_data(host, level, pos) else {
+        return;
+    };
+    let mut from_tanks = read_tanks(&from, 2);
+    let have = tank_amount(&from_tanks, PUMP_WATER, WATER);
+    if have <= 0 {
+        return;
+    }
+    let Some(front) = front_face(host, level, pos) else {
+        return;
+    };
+    let normal = front.normal();
+    let target = [pos[0] + normal[0], pos[1] + normal[1], pos[2] + normal[2]];
+    let target_id = block_at(host, level, target);
+    let Some(mut to) = entity_data(host, level, target) else {
+        return;
+    };
+    // The room each taker has: a pipe's tank when it is empty or holds water,
+    // the boiler's water tank — GT's one input.
+    let room = match target_id.as_deref() {
+        Some(PIPE_SMALL) | Some(PIPE_NORMAL) => {
+            let cap = if target_id.as_deref() == Some(PIPE_SMALL) {
+                PIPE_SMALL_CAPACITY
+            } else {
+                PIPE_NORMAL_CAPACITY
+            };
+            let their = read_tanks(&to, 1);
+            match their.first() {
+                Some((Some(their_fluid), used)) if their_fluid == WATER => (cap - used).max(0),
+                Some((None, _)) => cap,
+                _ => return,
+            }
+        }
+        Some(BOILER) => {
+            let their = read_tanks(&to, 2);
+            (WATER_TANK_MB - tank_amount(&their, BOILER_WATER, WATER)).max(0)
+        }
+        _ => return,
+    };
+    let moved = have.min(room);
+    if moved <= 0 {
+        return;
+    }
+    // Spend the cache and fill the taker, each one's whole tank list rewritten
+    // so the pump's steam tank and the boiler's steam tank survive.
+    set_tank(&mut from_tanks, PUMP_WATER, WATER, have - moved);
+    write_tanks(&mut from, &from_tanks);
+    merge_data(host, level, pos, from);
+    match target_id.as_deref() {
+        Some(PIPE_SMALL) | Some(PIPE_NORMAL) => {
+            let mut to_tanks = read_tanks(&to, 1);
+            let now = tank_amount(&to_tanks, 0, WATER) + moved;
+            set_tank(&mut to_tanks, 0, WATER, now);
+            write_tanks(&mut to, &to_tanks);
+        }
+        Some(BOILER) => {
+            let mut to_tanks = read_tanks(&to, 2);
+            let now = tank_amount(&to_tanks, BOILER_WATER, WATER) + moved;
+            set_tank(&mut to_tanks, BOILER_WATER, WATER, now);
+            write_tanks(&mut to, &to_tanks);
+        }
+        _ => {}
+    }
+    merge_data(host, level, target, to);
 }
 
 // ---------------------------------------------------------------------------
@@ -2184,6 +2374,10 @@ fn push_steam(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
             | Some(STEAM_FORGE_HAMMER)
             | Some(STEAM_FURNACE)
             | Some(STEAM_ROCK_CRUSHER) => (SIMPLE_STEAM_TANK_MB, SIMPLE_STEAM_TANK, 1),
+            // The pump's steam tank is the family's 16-bucket input; its water
+            // cache is an output and takes nothing, so two tanks are read and
+            // the water survives the rewrite.
+            Some(PUMP) => (PUMP_TANK_MB, PUMP_STEAM, 2),
             // The pipes take the boiler's steam into their own tanks, and
             // pass it on from there.
             Some(PIPE_SMALL) => (PIPE_SMALL_CAPACITY, 0, 1),
@@ -2336,6 +2530,19 @@ fn push_pipe(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
                 let their = read_tanks(&to, 1);
                 (TURBINE_STEAM_TANK_MB - tank_amount(&their, 0, STEAM)).max(0)
             }
+            Some(PUMP) => {
+                // The pump's steam tank is the family's 16-bucket input; its
+                // water tank is the cache it gives out, and takes nothing from
+                // a pipe. Only steam flows in.
+                if fluid != STEAM {
+                    continue;
+                }
+                let Some(to) = entity_data(host, level, target) else {
+                    continue;
+                };
+                let their = read_tanks(&to, 2);
+                (PUMP_TANK_MB - tank_amount(&their, PUMP_STEAM, STEAM)).max(0)
+            }
             Some(BOILER) => {
                 // GT's water tank is the boiler's one input (`IO.IN`, filtered
                 // to water); its steam tank is an output. Only water flows in:
@@ -2391,6 +2598,14 @@ fn push_pipe(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3]) {
                 let mut to_tanks = read_tanks(&to, 2);
                 let now = tank_amount(&to_tanks, BOILER_WATER, WATER) + send;
                 set_tank(&mut to_tanks, BOILER_WATER, WATER, now);
+                write_tanks(&mut to, &to_tanks);
+            }
+            // The pump's steam tank: the send is steam by construction, and the
+            // whole two-tank list rewritten so the water cache survives.
+            Some(PUMP) => {
+                let mut to_tanks = read_tanks(&to, 2);
+                let now = tank_amount(&to_tanks, PUMP_STEAM, STEAM) + send;
+                set_tank(&mut to_tanks, PUMP_STEAM, STEAM, now);
                 write_tanks(&mut to, &to_tanks);
             }
             // A machine's steam tank: the send is steam by construction.
@@ -2584,6 +2799,20 @@ fn status_text(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], tag: &
                 input_a,
                 input_b,
                 output,
+            )
+        }
+        PUMP => {
+            let tanks = read_tanks(&data, 2);
+            let ticks = read_int(&data, KEY_PUMP_TICKS).max(0);
+            format!(
+                "gtceu pump {at} water={}/{} steam={}/{} cycle={}/{} pumped={}",
+                tank_amount(&tanks, PUMP_WATER, WATER),
+                PUMP_TANK_MB,
+                tank_amount(&tanks, PUMP_STEAM, STEAM),
+                PUMP_TANK_MB,
+                ticks % PUMP_CYCLE_TICKS as i32,
+                PUMP_CYCLE_TICKS,
+                ticks / PUMP_CYCLE_TICKS as i32,
             )
         }
         STEAM_EXTRACTOR | STEAM_COMPRESSOR | STEAM_FORGE_HAMMER | STEAM_FURNACE
@@ -2788,6 +3017,9 @@ fn fill_tank(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], amount: 
         }
         STEAM_EXTRACTOR | STEAM_COMPRESSOR | STEAM_FORGE_HAMMER | STEAM_FURNACE
         | STEAM_ROCK_CRUSHER => (STEAM, SIMPLE_STEAM_TANK, SIMPLE_STEAM_TANK_MB, 1),
+        // The pump's input is steam; its water tank is the cache it pulls and
+        // gives out, and survives the rewrite.
+        PUMP => (STEAM, PUMP_STEAM, PUMP_TANK_MB, 2),
         _ => return nothing,
     };
     let Some(mut data) = entity_data(host, level, pos) else {

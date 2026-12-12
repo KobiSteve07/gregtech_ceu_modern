@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "X": "gtceu:bronze_pipe_small_fluid",
+    "G": "minecraft:glass",
+    "H": "gtceu:bronze_hull",
+    "S": "gtceu:bronze_screw",
+    "P": "#gtceu:pistons"
+  },
+  "pattern": [
+    "XXX",
+    "GHG",
+    "SPS"
+  ],
+  "result": {
+    "id": "gtceu:lp_steam_pump"
+  }
+}

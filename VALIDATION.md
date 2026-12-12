@@ -736,3 +736,60 @@ reported `LockedHint=no` on the active Wayland session, so the relaunch dropped
 world ticked at 20 t/s — stale). `place` needs a target cell and refuses a machine
 block; `interact` and the machine arms of `right_click_block` claim machine clicks, so
 a pipe in hand does not place against a machine by hand.
+
+## 21. The LP steam pump: water from the world into the boiler (2026-12-12)
+
+The request: a pump steam machine that pulls water from a source and pushes it
+into a pipe to a boiler.
+
+Grounding: GTM 7.0.2 carries no steam pump — its pumps are the electric
+`PumpMachine` (`common/machine/electric/PumpMachine.java`: a radius scan over
+fluid source blocks, a `16 * BUCKET_VOLUME * tier` `IO.OUT` cache, one pump per
+`getPumpingCycleLength()` = 80 ticks at LV at `pumpsPerCycle` = 1, each pump
+draining a source with `Integer.MAX_VALUE` and setting the block to air, spending
+`V[LV] * 2` = 32 EU, and `cache.exportToNearby(getOutputFacingFluids())` every
+tick) and the primitive pump multiblock. The port grounds a steam pump in the
+electric pump's behaviour, in the `lp_steam` family: two 16-bucket tanks (the
+family's steam input, GTM's pump-cache water as the output), one pump per
+eighty-tick cycle spending the block below for a bucket at the family's 1 mB/EU
+of GTM's 32 EU, and the cache given out to the face the pump's `facing` names.
+The engine carries vanilla fluid flow (`level/fluids.rs`, water tick delay 5), so
+the drained block below refills from the surrounding body and the pump keeps
+drawing, as GT's does.
+
+What the increment adds:
+
+- **The machine**: `gtceu:lp_steam_pump`, block entity, container of zero slots
+  with the new zero-slot `machine_0` menu, two fluid tanks (`IO.IN` steam,
+  `IO.OUT` water), the bricked-bronze hull with the jar's one pump overlay
+  (`block/overlay/machine/overlay_adv_pump.png`), recipe, loot and lang.
+- **The join tag**: `#gtceu:pipe_connections` gains the pump (twelve ids now) —
+  its water tank is the handler GTM's pump carries on its output face — and
+  `PIPE_JOIN_BLOCKS` matches.
+- **The flows**: `tick_pump` pulls on the cycle and `push_pump_water` gives the
+  cache out the front; `push_pipe` and `push_steam` learn the pump's steam tank
+  as a taker (two-tank rewrites so the water cache survives), and `fill_tank`
+  and `status_text` learn the pump.
+
+Verified in game (headed session, world "Gtceu Test"), pump at 9,69,-1 over the
+water at 9,68,-1, its south face into the pipe at 9,69,0 that stands on the
+boiler at 9,68,0:
+
+- With no steam the pump ticks its cycle and pumps nothing (`steam=0`,
+  `water=0`) — the cycle gate holds.
+- After `gtceu fill 9 69 -1 5000` (twice, 10000 mB): the pump draws —
+  `water=15201/16000`, `steam=8848/16000`, 101 cycles — and the block below
+  refills with water (`minecraft:water[level=1]`), the flow working.
+- The water reaches the boiler: the pipe at 9,69,0 fills (`fluid=water
+  800/800`) and the boiler's water tank goes 0 → 16000/16000 — the full
+  world → pump → pipe → boiler leg.
+- The pipe's connection flags join the pump (`north=true`) and the boiler
+  (`down=true`), and the pump's zero-slot screen opens on an empty-hand click:
+  the title, the steam/water/cycle gauges and the player inventory, no machine
+  slots.
+- `cargo test` 58/58; `cargo sunrise-mod check` exit 0.
+
+Session notes: the headed window again starts paused on lost focus and the
+`pause_menu` debug flag stays True while the world ticks at 20 t/s (the tick
+counter is the tell); `ctl interact` needs the block coordinates, not just the
+crosshair.

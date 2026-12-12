@@ -320,6 +320,28 @@ pub const SIMPLE_STEAM_FORGE_HAMMER: &str = "gtceu:lp_steam_forge_hammer";
 pub const SIMPLE_STEAM_FURNACE: &str = "gtceu:lp_steam_furnace";
 pub const SIMPLE_STEAM_ROCK_CRUSHER: &str = "gtceu:lp_steam_rock_crusher";
 
+// ---------------------------------------------------------------------------
+// The LP steam pump — GTM carries no steam pump (its pumps are the electric
+// `PumpMachine` and the primitive pump multiblock); the port grounds one in
+// the electric pump's behaviour, in the `lp_steam` family
+// ---------------------------------------------------------------------------
+
+/// GTM's pump cache: `16 * BUCKET_VOLUME * max(1, tier)` — 16 buckets at tier
+/// one. The port's pump keeps that size for its water tank, and the family's
+/// 16-bucket steam tank for its input.
+pub const PUMP_TANK_MB: i32 = 16_000;
+/// `PumpMachine.getPumpingCycleLength` at LV: `max(20, PUMP_SPEED_BASE / 1)`
+/// = 80 ticks, with one pump per cycle (`pumpsPerCycle` = 80 / 80).
+pub const PUMP_CYCLE_TICKS: u32 = 80;
+/// `PumpMachine.pumpCycle` spends `GTValues.V[LV] * 2` = 32 EU per pump
+/// operation; the port's steam machines convert at 1 mB/EU
+/// ([`SIMPLE_STEAM_CONVERSION`]), so one operation spends 32 mB of steam.
+pub const PUMP_STEAM_PER_OPERATION: i32 = 32;
+/// One source block is one bucket: GTM drains a source with
+/// `Integer.MAX_VALUE` — 1000 mB — and sets the block to air
+/// (`setBlockAndUpdate(pos, Blocks.AIR...)`).
+pub const PUMP_WATER_PER_OPERATION: i32 = 1_000;
+
 /// A recipe of the simple steam machines' tables, with the low-pressure
 /// `recipeModifier`'s doubled duration and the 1 mB/EU conversion already
 /// applied, as [`simple_steam_recipe`] does for every entry it carries.

@@ -325,6 +325,25 @@ Verified in game: the pipes beside the boiler, the macerator and the turbine car
 `north=true` beside their pipe joins, the pipe beside the lv macerator carries none,
 and the run draws its arms into the machines.
 
+## The pump increment (2026-12-12)
+
+`gtceu:lp_steam_pump` — a pump steam machine that pulls water from the world and
+pushes it into a pipe to a boiler. GTM carries no steam pump (its pumps are the
+electric `PumpMachine` and the primitive pump multiblock), so this is the port's
+own machine grounded in GTM's electric pump: two 16-bucket tanks (steam input,
+water output), one pump per eighty-tick cycle spending the block below for a
+bucket — GTM drains the source and sets it to air — at 32 mB of steam (GT's 32 EU
+at the family's 1 mB/EU), and gives the cache out the face the pump's `facing`
+names every tick. The join tag `#gtceu:pipe_connections` gains the pump (its water
+tank is GTM's pump handler), and the zero-slot `machine_0` menu gives it a screen
+of its two tank gauges and its cycle.
+
+Verified in game: over water with steam, the pump drew (`water=15201/16000`,
+`steam=8848/16000`), the block below refilled from the surrounding water, the pipe
+on the boiler filled (`fluid=water 800/800`) and the boiler's water tank went
+0 → 16000 — the full world → pump → pipe → boiler leg — with the pipe's arms
+joining the pump and the boiler.
+
 ## What is not there
 
 No GUI textures (the screens draw plain fills over the default panel), no emissive

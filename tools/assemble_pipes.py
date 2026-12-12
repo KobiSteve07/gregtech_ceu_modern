@@ -298,7 +298,8 @@ def main() -> None:
     # neighbour with a fluid handler on that face (pipe-to-pipe joining is the
     # net's own); the engine's `connects_to` tag is the port's stand-in, so the
     # tag holds the pipes plus every fluid-handler block: the boiler, the
-    # turbine and the eight steam machines.
+    # turbine, the eight steam machines and the pump (its water tank is the
+    # handler GTM's pump carries on its output face).
     write_json(
         "data/gtceu/tags/block/pipe_connections.json",
         {
@@ -315,6 +316,7 @@ def main() -> None:
                 "gtceu:lp_steam_forge_hammer",
                 "gtceu:lp_steam_furnace",
                 "gtceu:lp_steam_rock_crusher",
+                "gtceu:lp_steam_pump",
             ],
         },
     )

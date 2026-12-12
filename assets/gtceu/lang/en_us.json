@@ -76,5 +76,6 @@
   "block.gtceu.lp_steam_furnace": "Low Pressure Steam Furnace",
   "block.gtceu.lp_steam_rock_crusher": "Low Pressure Steam Rock Crusher",
   "block.gtceu.bronze_pipe_small_fluid": "Small Bronze Fluid Pipe",
-  "block.gtceu.bronze_pipe_normal_fluid": "Normal Bronze Fluid Pipe"
+  "block.gtceu.bronze_pipe_normal_fluid": "Normal Bronze Fluid Pipe",
+  "block.gtceu.lp_steam_pump": "Low Pressure Steam Pump"
 }

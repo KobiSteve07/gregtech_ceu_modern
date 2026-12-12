@@ -365,6 +365,47 @@ steam machines' input tanks; the electric machines carry none and join nothing.
 Not carried, as before: the shutters (one-way pipe sides), covers, hazards and the
 multi-pipes.
 
+## The pump increment — `tools/assemble_pump.py` + hand-written code
+
+GTM 7.0.2 carries no steam pump. Its pumps are the electric `PumpMachine`
+(`common/machine/electric/PumpMachine.java`) and the primitive pump multiblock
+(`common/machine/multiblock/primitive/PrimitivePumpMachine.java`), and the request
+was for a pump steam machine, so the port grounds one in the electric pump's
+behaviour, in the `lp_steam` family — a stated deviation, not a GTM machine:
+
+- **GT's electric pump, retimed to steam**: `PumpMachine` scans a radius for fluid
+  source blocks, keeps a `16 * BUCKET_VOLUME * max(1, tier)` `IO.OUT` cache, runs
+  one pump per `getPumpingCycleLength()` = `max(20, PUMP_SPEED_BASE / tierMult)`
+  = 80 ticks at LV (`pumpsPerCycle` = 1), each pump draining a source with
+  `Integer.MAX_VALUE` (1000 mB) and setting the block to air
+  (`setBlockAndUpdate(pos, Blocks.AIR...)`), spending `GTValues.V[LV] * 2` = 32 EU,
+  and calling `cache.exportToNearby(getOutputFacingFluids())` — the front face —
+  every tick. The port's pump keeps the cache (16 buckets), the eighty-tick cycle,
+  the one-pump-per-cycle, the drain-and-air and the front-face auto-output; the
+  32 EU becomes 32 mB of steam at the family's 1 mB/EU conversion, and the radius
+  scan becomes the block directly below (the port carries no fluid-vein search).
+- **The tanks**: the family's 16-bucket `IO.IN` steam tank and GTM's pump-cache
+  water as the `IO.OUT` tank — the water the pump pulls and gives out.
+- **The model and the recipe**: GT's bricked-bronze hull with the jar's one pump
+  overlay, `block/overlay/machine/overlay_adv_pump.png` (the jar carries no active
+  or emissive variant, so the working model draws the same face); the crafting
+  recipe is the port's reconstruction — the jar ships no machine recipe JSON — in
+  GTM's pipe-heavy fluid-machine shape on the port's bronze item set
+  (`XXX / GHG / SPS`: three small fluid pipes, two glass and the hull, two screws
+  and a piston), echoing the primitive pump's ingredient vocabulary.
+- **The join tag**: `#gtceu:pipe_connections` gains the pump (twelve ids) — its
+  water tank is the handler GTM's pump carries on its output face — and
+  `PIPE_JOIN_BLOCKS` in `src/lib.rs` matches.
+- **The flows**: `tick_pump` pulls on the cycle and `push_pump_water` gives the
+  cache out the front; `push_pipe` and `push_steam` learn the pump's steam tank as
+  a taker (two-tank rewrites so the water cache survives); `fill_tank` and
+  `status_text` learn the pump; the zero-slot `machine_0` menu gives it a screen
+  of its two tank gauges and its cycle.
+
+The engine carries vanilla fluid flow (`level/fluids.rs`, water tick delay 5), so
+the drained block below the pump refills from the surrounding body and the pump
+keeps drawing, as GT's does.
+
 ## What is not carried (and why)
 
 - The **GUI textures** (`gui/...` widget sprites behind `createUI`): the screens exist

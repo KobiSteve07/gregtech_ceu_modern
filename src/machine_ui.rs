@@ -2,13 +2,14 @@
 //! for the three, and a GT-style layout per machine drawn over the engine's
 //! default panel and slot frames.
 //!
-//! The three menu types are content declarations (`data/gtceu/sunrise/menu/`)
-//! of as many container slots and live data slots as the machines carry:
-//! `machine_1` for the boiler's one fuel slot, `machine_2` for the one-input
-//! one-output machines, `machine_3` for the mixer's and the alloy smelter's
-//! two-input machines. The machine's tick fills the data slots —
-//! `[progress, duration, tank-or-buffer]`, or the boiler's
-//! `[water, steam, temperature]` — and the screen reads them each frame.
+//! The menu types are content declarations (`data/gtceu/sunrise/menu/`) of as
+//! many container slots and live data slots as the machines carry:
+//! `machine_0` for the pump's zero-slot screen, `machine_1` for the boiler's
+//! one fuel slot, `machine_2` for the one-input one-output machines,
+//! `machine_3` for the mixer's and the alloy smelter's two-input machines. The
+//! machine's tick fills the data slots — `[progress, duration, tank-or-buffer]`,
+//! the boiler's `[water, steam, temperature]`, or the pump's
+//! `[water, steam, cycle]` — and the screen reads them each frame.
 //!
 //! The coordinates are the port's own, GT-shaped on a vanilla 176×166 panel:
 //! the boiler's three gauges sit at GT's `SteamBoilerMachine.createUI`
@@ -24,7 +25,7 @@ use mod_api::{
 };
 
 use crate::{
-    BOILER, MACERATOR, MIXER, STEAM_ALLOY_SMELTER, STEAM_COMPRESSOR, STEAM_EXTRACTOR,
+    BOILER, MACERATOR, MIXER, PUMP, STEAM_ALLOY_SMELTER, STEAM_COMPRESSOR, STEAM_EXTRACTOR,
     STEAM_FORGE_HAMMER, STEAM_FURNACE, STEAM_MACERATOR, STEAM_ROCK_CRUSHER,
 };
 
@@ -38,6 +39,9 @@ enum Gauge {
     /// The boiler: water (slot 0), steam (slot 1) and temperature (slot 2),
     /// each 0..=16,000 mB or 0..=500 °C.
     Boiler,
+    /// The pump: water (slot 0) and steam (slot 1), each 0..=16,000 mB, and
+    /// its eighty-tick cycle (slot 2), 0..=80.
+    Pump,
 }
 
 /// One machine's screen: its slot geometry, its gauge and its progress bar.
@@ -80,6 +84,13 @@ fn machine_ui(block: &str) -> Option<MachineUi> {
         | STEAM_FURNACE | STEAM_ROCK_CRUSHER => Some(workable(Gauge::SteamTank, 2)),
         MIXER => Some(workable(Gauge::Eu, 3)),
         STEAM_ALLOY_SMELTER => Some(workable(Gauge::SteamTank, 3)),
+        // The pump holds no items, so its screen is its gauges alone — the
+        // boiler's three-column layout, the third reading its cycle.
+        PUMP => Some(MachineUi {
+            gauge: Gauge::Pump,
+            slots: vec![],
+            arrow: None,
+        }),
         _ => None,
     }
 }
@@ -139,6 +150,17 @@ impl MachineUi {
                     );
                 }
                 self.border(ctx, at(96.0, 26.0, 10.0, 54.0));
+            }
+            Gauge::Pump => {
+                let water = data.first().copied().unwrap_or(0).max(0) as f32;
+                let steam = data.get(1).copied().unwrap_or(0).max(0) as f32;
+                let cycle = data.get(2).copied().unwrap_or(0).max(0) as f32;
+                self.tank(ctx, at(70.0, 26.0, 10.0, 54.0), STEAM_COLOR, steam / 16_000.0);
+                self.tank(ctx, at(83.0, 26.0, 10.0, 54.0), WATER_COLOR, water / 16_000.0);
+                // The cycle column: the pump's eighty-tick cycle, filling as
+                // the boiler's temperature does.
+                let frac = (cycle / 80.0).clamp(0.0, 1.0);
+                self.tank(ctx, at(96.0, 26.0, 10.0, 54.0), BAR_FILL, frac);
             }
         }
         if let Some(bar) = self.arrow {
@@ -201,10 +223,15 @@ impl MenuScreenFactory for MachineScreenFactory {
     }
 }
 
-/// Register the three machine menu types' screens, as
-/// `MenuScreens.SCREENS` does for the vanilla menus.
+/// Register the machine menu types' screens, as `MenuScreens.SCREENS` does for
+/// the vanilla menus. `machine_0` is the pump's zero-slot screen.
 pub fn register(r: &mut dyn mod_api::Registrar) {
-    for menu in ["gtceu:machine_1", "gtceu:machine_2", "gtceu:machine_3"] {
+    for menu in [
+        "gtceu:machine_0",
+        "gtceu:machine_1",
+        "gtceu:machine_2",
+        "gtceu:machine_3",
+    ] {
         let _ = r.register_menu_screen(menu, std::sync::Arc::new(MachineScreenFactory));
     }
 }

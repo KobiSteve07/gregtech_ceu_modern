@@ -230,6 +230,16 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
     a water bucket fills its tank 1000 mB at a time and comes back empty — so the water
     leg is reachable at all. The wiki's shutters (shift-right-click one-way pipe sides)
     are likewise not carried; a pipe side is neither input- nor output-only here.
+ 11. **The steam pump is the port's own machine.** GTM 7.0.2 carries no steam pump — its
+     pumps are the electric `PumpMachine` and the primitive pump multiblock — so
+     `gtceu:lp_steam_pump` is grounded in the electric pump's behaviour (16-bucket cache,
+     one pump per 80-tick cycle, drain-the-source-and-set-air, front-face auto-output)
+     with GT's 32 EU per LV pump operation read as 32 mB of steam at the family's
+     1 mB/EU. Two simplifications are stated: the radius scan over fluid sources becomes
+     the block directly below (the port carries no fluid-vein search), and the crafting
+     recipe is the port's reconstruction (the jar ships no machine recipe JSON) in
+     GTM's pipe-heavy fluid-machine shape. The engine's vanilla fluid flow refills the
+     drained block, so the pump keeps drawing as GT's does.
 
 ## Judgments on reported observations (2026-12-11)
 
