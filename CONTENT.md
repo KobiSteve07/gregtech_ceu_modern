@@ -278,6 +278,34 @@ Two player-reported faults, fixed in place:
   verified in game by refilling the burned-dry boiler at 9,68,0 and losing it, both the
   boiler and the machines beside it, to the blast.
 
+## The piping logic increment (2026-12-11)
+
+Steam and water now travel the pipe network in both directions, mirroring GTM's
+observable behaviour:
+
+- **Water into the pipes, pipes into the boiler.** A water bucket right-clicked on a
+  pipe fills its one tank (1000 mB, capped at the pipe's 800 small / 2400 normal) and
+  comes back empty, the same swap the boiler's arm uses; a pipe holding another fluid,
+  or already full, refuses the bucket. The pipe's export pass now also targets the
+  boiler: its water tank is GT's one input (`IO.IN`, water-filtered), and only water
+  flows in — a pipe holding steam finds no taker there, as GTM's does not. Verified in
+  game: the bucket poured into the pipe at 10,68,0 (800/800 on the status line)
+  emptied into the boiler at 9,68,0, whose water tank rose by the pour while steam
+  production kept eating water.
+- **Steam between machines.** The boiler's post-tick push already targeted adjacent
+  pipes and the pipe's five-tick export pass already distributed to adjacent pipes and
+  steam machines; what was missing was the source and the water leg. A burning boiler
+  (coal in its menu's fuel slot) now heats past 100 °C, produces steam and pushes it
+  into the pipe at 9,68,1; the line 8,68,1 / 7,68,1 / 6,68,1 carries it to the LP steam
+  macerator at 6,68,0 (258 mB in its tank) and the steam turbine at 7,68,0 (321 mB),
+  while the dead-end pipe at 9,68,3 holds 614 mB with `received=2` — the face it
+  received from, which its own next pass skips, exactly as GT's `lastReceivedFrom`
+  does.
+
+GTM's own water source for pipes is the primitive water pump's output hatch (a
+multiblock this slice does not carry), and the wiki's shutters (one-way pipe sides) are
+not carried either; the bucket is the port's fluid-container idiom.
+
 ## What is not there
 
 No GUI textures (the screens draw plain fills over the default panel), no emissive

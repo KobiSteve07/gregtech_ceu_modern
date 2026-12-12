@@ -38,7 +38,14 @@ stays as a fallback). Operational notes for the Sunrise side, learned the hard w
   furnace GUI do not work headless (`place` reports a block that never lands; `open`
   answers "invalid digit found in string"); place blocks with `/setblock <pos> <id>` and
   drive machines with the `/gtceu status|take|fill` commands. `screenshot` needs a
-  filename argument.
+  filename argument. `interact` needs the target's face visible from the crosshair and
+  within reach (it answers a visibility error otherwise), so a machine behind another
+  block or a pipe underfoot cannot be clicked from where the player stands; `tp`
+  silently no-ops, so reposition with `goto`. Machine menus are container-type screens
+  that append the machine's slots after the player's inventory (the boiler's fuel slot
+  is 100000, the macerator's input/output 100000/100001), and `click-slot` moves the
+  cursor stack — pick the stack up from its hotbar slot first. Mod `say`-style feedback
+  lands on the action bar, not chat; read it with `messages`.
 - **Verified on Sunrise:** the hand-tool progression (32 tools + the mortar) and the
   bronze alloying chain — grind (ingot + mortar tag → dust), mix (3 copper dust + 1 tin
   dust → 4 bronze dust over 400 ticks at 8 EU/t, off turbine-transferred EU), and smelt
@@ -203,6 +210,12 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
    a random `RNG.nextInt(20)` so a long line does not synchronise; the port's `pipe_ticks`
    starts at 0, so every pipe passes on the same ticks. The cadence (every 5) and the
    half-capacity ceiling are GT's; only the random phase is not.
+10. **The bucket is the pipe's water source.** GTM's pipes take water only from the
+    primitive water pump's output hatch (a multiblock this slice does not carry) and have
+    no bucket use of their own; the port gives the pipe the boiler's hand interaction —
+    a water bucket fills its tank 1000 mB at a time and comes back empty — so the water
+    leg is reachable at all. The wiki's shutters (shift-right-click one-way pipe sides)
+    are likewise not carried; a pipe side is neither input- nor output-only here.
 
 ## Judgments on reported observations (2026-12-11)
 

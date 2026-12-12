@@ -310,6 +310,33 @@ behaviour is hand-written in `src/runtime.rs` and `src/lib.rs`. The provenance:
 | `data/c/tags/block/ores.json`, `ores/iron.json` | GT's own tag (`c:ores/iron` under `c:ores`) | GT's block and vanilla's `minecraft:iron_ore` |
 | `assets/gtceu/lang/en_us.json` | the jar's names | five block/item names plus this port's status/command strings |
 
+## The piping increment — steam and water through the pipes
+
+The pipe network's two missing legs, both grounded in GTM 7.0.2's source:
+
+- **The boiler's tanks are one in, one out.** `SteamBoilerMachine` declares its
+  `steamTank` `IO.OUT` and its `waterTank` `IO.IN` (`api/machine/steam/SteamBoilerMachine.
+  java:98-102`), and `autoOutput` exports steam on a five-tick cycle to every adjacent
+  fluid handler except the front and the bottom — the port's `push_steam` already
+  matched that, pipes included. The pipe's export pass (`push_pipe`, mirroring
+  `FluidPipeBlockEntity.update`, `common/blockentity/FluidPipeBlockEntity.java:63+`)
+  now also offers the boiler as a candidate, water only: a pipe holding any other fluid
+  finds no taker, and the write rewrites the boiler's two-tank list whole so its steam
+  tank survives.
+- **The bucket into the pipe.** GTM's pipes carry no bucket interaction — water reaches
+  them through the primitive water pump's output hatch, which this slice does not carry —
+  so the port gives the pipe the hand interaction the boiler already had:
+  `fill_pipe_water` fills the one tank 1000 mB at a time up to the pipe's capacity
+  (800/2400), refuses any other fluid, and swaps to the empty bucket through the shared
+  `give_empty_bucket` (creative keeps both). The pipe arm of `right_click_block` claims
+  the click and cancels it, as the machine arms do; a pipe has no screen and no facing.
+
+Not carried, and why: the primitive pump's output hatch (GTM's only pipe water source,
+a multiblock), the wiki's shutters (shift-right-click one-way pipe sides), and the pipe
+net's `LevelFluidPipeNet` bookkeeping — the port's pipes are per-block tanks with an
+adjacency scan, which reproduces GT's observable flow (verified live: boiler → pipe →
+macerator and turbine; bucket → pipe → boiler).
+
 ## What is not carried (and why)
 
 - The **GUI textures** (`gui/...` widget sprites behind `createUI`): the screens exist

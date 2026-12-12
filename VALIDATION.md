@@ -627,3 +627,60 @@ overlays are mostly transparent (156 of 256 pixels on the macerator's), the grey
 through them too. The loop carries `top` now; in game the bronze machines' tops read
 bricked bronze with the jar's grille over them, and the only grey tops left are the
 electric machines', which GT gives them.
+
+## 19. The piping logic: steam between machines, water into the boiler (2026-12-11)
+
+The increment the pipe scaffolding waited for: the boiler's steam now reaches the
+machines through the pipe line, and water reaches the boiler through it.
+
+Grounding (GTM 7.0.2 source, cross-checked against the wiki):
+
+- `SteamBoilerMachine` declares its steam tank `IO.OUT` and its water tank `IO.IN`
+  (`api/machine/steam/SteamBoilerMachine.java:98-102`), and `autoOutput` exports steam
+  on a five-tick cycle to every adjacent fluid handler except the front and the bottom.
+  The wiki's machine-logistics page says the same in player terms: "All Boilers which
+  contain Steam will attempt to push Steam out into any fluid pipes or machines adjacent
+  to them, on all sides *except below*."
+- `FluidPipeBlockEntity.update` (`common/blockentity/FluidPipeBlockEntity.java:63+`)
+  distributes on its five-tick cycle, at most half its capacity, skipping the face it
+  last received from (`lastReceivedFrom`) — the port's `push_pipe` already matched both,
+  and the dead-end pipe's `received=2` below shows the skip live.
+- GTM's pipes carry no bucket use of their own; their water source is the primitive water
+  pump's output hatch, a multiblock this slice does not carry. The port keeps its own
+  fluid idiom instead: the bucket, as the boiler's arm already used.
+
+What the increment added to `src/lib.rs`:
+
+- The pipe arm of `right_click_block`: a water bucket fills the pipe's one tank
+  (`fill_pipe_water`, 1000 mB, capped at the pipe's 800/2400, refusing any other fluid)
+  and swaps to the empty bucket (`give_empty_bucket`, now shared with the boiler's arm,
+  skipped in creative); every other held item is claimed and cancelled — a pipe has no
+  screen and no facing to turn.
+- The boiler as a pipe target in `push_pipe`: water only, into the water tank, with the
+  two-tank list rewritten whole so the steam tank survives; a pipe holding steam finds
+  no taker there, as GT's does not.
+
+Verified in game (world "Gtceu Test"):
+
+- **Water**: a water bucket on the pipe at 10,68,0 read 800/800 on the status line; ten
+  seconds later the pipe was empty and the boiler's water tank had risen by the pour
+  (2821 → 3197, while steam production kept eating water). An earlier pour had already
+  lifted the tank to 2066/16000 with every pipe empty — the water went in and stayed in
+  the boiler.
+- **Steam**: coal in the boiler menu's fuel slot lit it (burn 19200/19200); at temp 106
+  it began producing, and the line 9,68,1 → 8,68,1 / 9,68,2 → 7,68,1 / 6,68,1 carried
+  the steam to the LP steam macerator at 6,68,0 (steam 258/16000) and the steam turbine
+  at 7,68,0 (steam 321/16000), while the dead-end pipe at 9,68,3 held 614/800 with
+  `received=2`. The mid-line pipes read empty between passes — they forward, not store.
+  Screenshots: the burning boiler with its firebox lit, and the pipe line joining the
+  machines.
+- `cargo test` 58/58; `cargo sunrise-mod check` exit 0.
+
+Session notes: the control socket's `interact` needs the target's face visible from the
+crosshair and within reach — the first attempts at the pipe under the boiler and behind
+the lv macerator failed with visibility errors, and `tp` still no-ops, so the player was
+walked with `goto`. The machine menus are container-type screens that append the
+machine's slots after the player's inventory (the boiler's fuel slot is 100000), and
+`click-slot` moves the cursor stack, so the coal had to be picked up from its hotbar
+slot first. `say` writes to the action bar, not chat, which is where the fill messages
+read from.
