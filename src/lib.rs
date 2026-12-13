@@ -28,6 +28,7 @@
 //! find the tanks and the buffer where they expect them.
 pub mod runtime;
 
+mod machine_jei;
 mod machine_ui;
 
 use std::sync::Mutex;
@@ -306,6 +307,14 @@ struct Mod;
 
 #[mod_api::sunrise_mod]
 impl Hooks for Mod {
+    /// Hand JEI the machine-category plugin when it posts its discovery event:
+    /// with the built-in extra disabled the event never posts, and the port's
+    /// recipes simply do not appear beside the screens.
+    #[subscribe]
+    fn on_jei_plugins(&self, _: &mut dyn mod_api::ClientHost, event: &mut jei::RegisterJeiPluginsEvent) {
+        event.register(std::sync::Arc::new(machine_jei::GtceuJeiPlugin::default()));
+    }
+
     /// Declare the three machines' block entities, slots, tanks and buffers.
     /// The blocks themselves come from `data/gtceu/horizon/block/`; a type may
     /// name a block declared later, and the game creates the entity for it.

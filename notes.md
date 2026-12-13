@@ -61,11 +61,29 @@ stays as a fallback). Operational notes for the Sunrise side, learned the hard w
   the inventory, containers, the machine screens — with page arrows and an
   Ingredient Filter box (`@gtceu` filters to this mod's items); it indexes recipes
   through the same `recipes_of_type` table, so the 52 files of `data/gtceu/recipe/`
-  are browsable, but the steam machines' processing tables are runtime constants in
-  `src/runtime.rs`, not recipe files, and do not appear yet. ctl's synthetic screen
-  clicks and character taps do not reach screen input (widget focus works, slot and
-  page clicks and typing do not) — browsing recipe pages needs a real mouse in the
-  headed window. See VALIDATION §26.
+  are browsable; the machines' processing tables were runtime constants until the
+  JEI plugin landed (below). ctl's synthetic screen clicks and character taps do
+  not reach screen input (widget focus works, slot and page clicks and typing do
+  not) — browsing recipe pages needs a real mouse in the headed window. See
+  VALIDATION §26.
+- **Machine categories as a JEI plugin — written, gated by an upstream launcher
+  bug.** `src/machine_jei.rs` registers one category per machine whose table the
+  slice carries (LV macerator, LV mixer, steam macerator, steam alloy smelter,
+  extractor, compressor, forge hammer), every entry read from the same runtime
+  table the machine ticks against, so a listed recipe is always a runnable one.
+  The wiring is the sanctioned add-on shape: a path dependency on the SDK's
+  `builtin/jei` crate (the builder links `libjei.so` dynamically, `$ORIGIN`
+  rpath), an optional `[dependencies] jei` in the manifest, and a `#[subscribe]`
+  listener for `RegisterJeiPluginsEvent`. `cargo sunrise-mod check`/`build` pass;
+  **the installed launcher cannot install it**: its build verification requires
+  every linked dependency's identity to come from the same build, and built-ins
+  are never compiled inside a mod build (`workspace.rs:611`, still on upstream
+  main) — filed as sunrise-org/sunrise-launcher#734 with the full diagnosis.
+  Required-declaration spelling fails earlier ("requires missing mod jei"). The
+  engine itself supports the link (its `dependencies.rs` tests cover third-party
+  mods depending on built-ins). Until the launcher fix ships, the game runs the
+  pre-increment build; reinstall = copy `target/sunrise-mod/gtceu.smod` over the
+  game-level smod and `native-build` once #734 is resolved. See VALIDATION §27.
 - **Verified on Sunrise:** the hand-tool progression (32 tools + the mortar) and the
   bronze alloying chain — grind (ingot + mortar tag → dust), mix (3 copper dust + 1 tin
   dust → 4 bronze dust over 400 ticks at 8 EU/t, off turbine-transferred EU), and smelt

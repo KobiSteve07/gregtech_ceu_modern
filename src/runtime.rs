@@ -436,13 +436,13 @@ impl SimpleSteamMachine {
 /// turned into millibuckets a tick by the low-pressure conversion rate.
 macro_rules! simple_recipe {
     ($output:expr, $inputs:expr, $outputs:expr, $duration:expr, $eut:expr) => {
-        Some(SimpleSteamRecipe {
+        SimpleSteamRecipe {
             output: $output,
             input_count: $inputs,
             output_count: $outputs,
             duration: $duration,
             mb_per_tick: $eut * SIMPLE_STEAM_CONVERSION,
-        })
+        }
     };
 }
 
@@ -470,133 +470,72 @@ macro_rules! simple_recipe {
 /// The lookup keys on the machine, as GTM's machines each run their own
 /// recipe type: the furnace's and the rock crusher's empty tables match
 /// nothing, and an input no table carries matches nothing.
-#[must_use]
-pub fn simple_steam_recipe(machine: &str, input: &str) -> Option<SimpleSteamRecipe> {
-    match (machine, input) {
+///
+/// The simple steam machines' recipe tables, from GTM 7.0.2 — every entry
+/// the slice carries, with the low-pressure `recipeModifier`'s doubled
+/// duration and the 1 mB/EU conversion applied. One source of truth: the
+/// lookup and the JEI categories (src/jei.rs) both read this table, so a
+/// recipe can never be listed without being runnable, or run without being
+/// listed.
+pub const SIMPLE_STEAM_RECIPES: &[(&str, &str, SimpleSteamRecipe)] = &[
         // -- the extractor: GTM's flower-to-dye recipes, all at the type's
         // 400-tick, 2-EU default, doubled to 800 ticks and 2 mB a tick -----
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:poppy") => {
-            simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:blue_orchid") => {
-            simple_recipe!("minecraft:light_blue_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:allium") => {
-            simple_recipe!("minecraft:magenta_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:azure_bluet") => {
-            simple_recipe!("minecraft:light_gray_dye", 1, 1, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:red_tulip") => {
-            simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:orange_tulip") => {
-            simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:white_tulip") => {
-            simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:pink_tulip") => {
-            simple_recipe!("minecraft:pink_dye", 1, 1, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:oxeye_daisy") => {
-            simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:dandelion") => {
-            simple_recipe!("minecraft:yellow_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:cornflower") => {
-            simple_recipe!("minecraft:blue_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:lily_of_the_valley") => {
-            simple_recipe!("minecraft:white_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:wither_rose") => {
-            simple_recipe!("minecraft:black_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:sunflower") => {
-            simple_recipe!("minecraft:yellow_dye", 1, 3, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:lilac") => {
-            simple_recipe!("minecraft:magenta_dye", 1, 3, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:rose_bush") => {
-            simple_recipe!("minecraft:red_dye", 1, 3, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:peony") => {
-            simple_recipe!("minecraft:pink_dye", 1, 3, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:beetroot") => {
-            simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:torchflower") => {
-            simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:pitcher_plant") => {
-            simple_recipe!("minecraft:cyan_dye", 1, 3, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:pink_petals") => {
-            simple_recipe!("minecraft:pink_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:sea_pickle") => {
-            simple_recipe!("minecraft:lime_dye", 1, 2, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:bone_meal") => {
-            simple_recipe!("minecraft:white_dye", 1, 1, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:lapis_lazuli") => {
-            simple_recipe!("minecraft:blue_dye", 1, 1, 800, 2)
-        }
-        (SIMPLE_STEAM_EXTRACTOR, "minecraft:ink_sac") => {
-            simple_recipe!("minecraft:black_dye", 1, 1, 800, 2)
-        }
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:poppy", simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:blue_orchid", simple_recipe!("minecraft:light_blue_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:allium", simple_recipe!("minecraft:magenta_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:azure_bluet", simple_recipe!("minecraft:light_gray_dye", 1, 1, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:red_tulip", simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:orange_tulip", simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:white_tulip", simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:pink_tulip", simple_recipe!("minecraft:pink_dye", 1, 1, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:oxeye_daisy", simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:dandelion", simple_recipe!("minecraft:yellow_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:cornflower", simple_recipe!("minecraft:blue_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:lily_of_the_valley", simple_recipe!("minecraft:white_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:wither_rose", simple_recipe!("minecraft:black_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:sunflower", simple_recipe!("minecraft:yellow_dye", 1, 3, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:lilac", simple_recipe!("minecraft:magenta_dye", 1, 3, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:rose_bush", simple_recipe!("minecraft:red_dye", 1, 3, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:peony", simple_recipe!("minecraft:pink_dye", 1, 3, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:beetroot", simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:torchflower", simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:pitcher_plant", simple_recipe!("minecraft:cyan_dye", 1, 3, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:pink_petals", simple_recipe!("minecraft:pink_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:sea_pickle", simple_recipe!("minecraft:lime_dye", 1, 2, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:bone_meal", simple_recipe!("minecraft:white_dye", 1, 1, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:lapis_lazuli", simple_recipe!("minecraft:blue_dye", 1, 1, 800, 2)),
+    (SIMPLE_STEAM_EXTRACTOR, "minecraft:ink_sac", simple_recipe!("minecraft:black_dye", 1, 1, 800, 2)),
         // -- the compressor: GTM's vanilla compressing recipes, 300 ticks at
         // 2 EU a tick (the snowball one 200), doubled to 600 and 400 -------
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:sand") => {
-            simple_recipe!("minecraft:sandstone", 4, 1, 600, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:red_sand") => {
-            simple_recipe!("minecraft:red_sandstone", 4, 1, 600, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:brick") => {
-            simple_recipe!("minecraft:bricks", 4, 1, 600, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:nether_brick") => {
-            simple_recipe!("minecraft:nether_bricks", 4, 1, 600, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:snow_block") => {
-            simple_recipe!("minecraft:ice", 1, 1, 600, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:clay_ball") => {
-            simple_recipe!("minecraft:clay", 4, 1, 600, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:snowball") => {
-            simple_recipe!("minecraft:snow_block", 4, 1, 400, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:glowstone_dust") => {
-            simple_recipe!("minecraft:glowstone", 4, 1, 600, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:ice") => {
-            simple_recipe!("minecraft:packed_ice", 9, 1, 600, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:packed_ice") => {
-            simple_recipe!("minecraft:blue_ice", 9, 1, 600, 2)
-        }
-        (SIMPLE_STEAM_COMPRESSOR, "minecraft:pointed_dripstone") => {
-            simple_recipe!("minecraft:dripstone_block", 4, 1, 600, 2)
-        }
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:sand", simple_recipe!("minecraft:sandstone", 4, 1, 600, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:red_sand", simple_recipe!("minecraft:red_sandstone", 4, 1, 600, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:brick", simple_recipe!("minecraft:bricks", 4, 1, 600, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:nether_brick", simple_recipe!("minecraft:nether_bricks", 4, 1, 600, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:snow_block", simple_recipe!("minecraft:ice", 1, 1, 600, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:clay_ball", simple_recipe!("minecraft:clay", 4, 1, 600, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:snowball", simple_recipe!("minecraft:snow_block", 4, 1, 400, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:glowstone_dust", simple_recipe!("minecraft:glowstone", 4, 1, 600, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:ice", simple_recipe!("minecraft:packed_ice", 9, 1, 600, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:packed_ice", simple_recipe!("minecraft:blue_ice", 9, 1, 600, 2)),
+    (SIMPLE_STEAM_COMPRESSOR, "minecraft:pointed_dripstone", simple_recipe!("minecraft:dripstone_block", 4, 1, 600, 2)),
         // -- the forge hammer: GTM's two vanilla entries, doubled -----------
-        (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:dripstone_block") => {
-            simple_recipe!("minecraft:pointed_dripstone", 1, 4, 600, 2)
-        }
-        (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:hay_block") => {
-            simple_recipe!("minecraft:wheat", 1, 9, 400, 2)
-        }
+    (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:dripstone_block", simple_recipe!("minecraft:pointed_dripstone", 1, 4, 600, 2)),
+    (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:hay_block", simple_recipe!("minecraft:wheat", 1, 9, 400, 2)),
         // The furnace's and the rock crusher's tables are empty, as the docs
         // above say; their inputs match nothing.
-        _ => None,
-    }
+];
+
+/// The simple steam machines' lookup: the machine's and input's entry, or
+/// None — the furnace's and the rock crusher's empty tables match nothing,
+/// and an input no table carries matches nothing.
+#[must_use]
+pub fn simple_steam_recipe(machine: &str, input: &str) -> Option<SimpleSteamRecipe> {
+    SIMPLE_STEAM_RECIPES
+        .iter()
+        .find(|(m, i, _)| *m == machine && *i == input)
+        .map(|(_, _, recipe)| *recipe)
 }
+
 
 /// The one ore this slice carries, as the block the jar registers.
 pub const IRON_ORE: &str = "gtceu:iron_ore";

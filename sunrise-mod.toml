@@ -10,9 +10,10 @@ numbers (12 mB of steam at 100 °C from 640 mB of water a step, 640 mB of steam 
 16-bucket tanks burning 2 and 16 mB a tick for their doubled durations, three copper
 plus one tin into four bronze ingots, GT's own flower-to-dye and compressing tables),
 its steam/water tanks and EU buffers, its dry-boil explosion rule, and the iron ore the
-chain works on. The rest of the mod — the multiblocks, cables and pipes, the material
-system, worldgen and the other 1,555 blockstates — is not ported yet; notes.md carries
-the gap list."""
+chain works on. With the engine's built-in JEI enabled, the machines' processing
+tables appear as JEI categories beside the screens. The rest of the mod — the
+multiblocks, cables and pipes, the material system, worldgen and the other 1,555
+blockstates — is not ported yet; notes.md carries the gap list."""
 authors = ["KilaBash", "screret", "Mikerooni", "serenibyss", "Tech22", "YoungOnion", "Ghostipedia", "AdLf0208"]
 license = "LGPL-3.0"
 homepage = "https://github.com/GregTechCEu/GregTech-Modern"
@@ -31,3 +32,10 @@ capabilities = ["registries"]
 game = "26.3"
 sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
+
+[dependencies]
+# The recipe-viewing add-on link: JEI ships with the engine as a built-in
+# extra (default off). Declared optional so the mod installs and runs without
+# it; with JEI off its plugins event never posts and the machine categories
+# simply do not appear. The version is the built-in's own.
+jei = { version = "^26.3.0", optional = true }

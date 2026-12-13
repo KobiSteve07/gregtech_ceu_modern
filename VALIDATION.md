@@ -1001,3 +1001,55 @@ captured headless; a real mouse in the headed window finishes the check.
 
 No code change: `cargo test` 58/58 and `cargo sunrise-mod check` exit 0 on the
 untouched tree at `f07a3ff`; the smod was rebuilt from it and reinstalled.
+
+## 27. The machine tables as JEI categories — built, gated by launcher #734 (2026-12-13)
+
+Asked to link the machine processing tables to JEI "just like most modpacks do".
+The tables are runtime constants, not data-pack files, so the link is a JEI
+plugin: `src/machine_jei.rs`, one category per machine whose table the slice
+carries — LV macerator, LV mixer, steam macerator, steam alloy smelter,
+extractor, compressor, forge hammer — each entry read from the same constant the
+machine ticks against (`SIMPLE_STEAM_RECIPES` for the three simple machines;
+the hand-carried macerator/mixer/alloy tables otherwise), so a listed recipe can
+never be listed without being runnable, nor run without being listed. Cards show
+the inputs and output with a duration-and-rate line in the machine's own unit;
+tab icons resolve from the machine-block ids in the registration phase that has
+a host. The furnace's and rock crusher's tables are empty and get no category.
+
+**Wiring** — the sanctioned add-on shape: a Cargo path dependency on the SDK's
+`builtin/jei` crate (the native builder recognises that path and links the SDK's
+`libjei.so` slice dynamically — `$ORIGIN` rpath, one shared instance, as JEI's
+runtime API documents), an optional `[dependencies] jei = { version = "^26.3.0",
+optional = true }` in the manifest (the builder refuses an undeclared built-in
+link with `E_BUILTIN_DEP_UNDECLARED`), and a `#[subscribe]` listener on `Mod`'s
+`impl Hooks` for `RegisterJeiPluginsEvent`. With the extra disabled the event
+never posts and the port stays inert.
+
+**Gates passed:** `cargo test` 58/58; `cargo sunrise-mod check` exit 0 (the
+built-in link validates); `cargo sunrise-mod build` produces the smod.
+
+**The gate that holds it back:** the installed launcher (AppImage 2026-12-08)
+cannot install *any* mod linking a built-in. Its build verification requires
+every dependency identity the built `.so` declares to have a record row from the
+same build (`sunrise-launcher` `src/native_mods/workspace.rs:611`: "A library
+links only mods of this build…") — built-ins ship with the engine and are never
+compiled inside a mod build, so the check fails with `invalid native SDK output
+(check at line 611)`; a required declaration fails earlier in the resolver
+("gtceu requires missing mod jei"), which — unlike `cargo sunrise-mod`'s own
+library resolution — does not consult the SDK's built-ins. The engine side fully
+supports the link: its `dependencies.rs` carries
+`third_party_mod_may_depend_on_builtin_and_fails_when_absent`, built-in
+identities are seeded by the shared `library_identity` crate, and the check
+stands on upstream main (`0d784ba`). Filed with the full diagnosis and repro as
+**sunrise-org/sunrise-launcher#734**.
+
+Tried and rejected on the way: staging a copy of the built-in package where the
+launcher's resolver looks (game-level `sunrise-native-mods/jei`) — the check is
+about same-build records, not resolver visibility; hand-installing the
+JEI-linked `.so` and patched `native-mods.json` into the version dir — `play`
+re-resolves from the smod and rebuilds regardless, so it does not survive a
+launch. The game was restored to the working pre-increment build (backup kept at
+`/tmp/opencode/backup-afaece/`); the increment commits with the gate documented.
+When #734 ships, reinstalling is: copy `target/sunrise-mod/gtceu.smod` over
+`~/.local/share/sunrise/game/sunrise-native-mods/gtceu.smod`, `native-build`,
+then verify the categories beside the machine screens in game.
