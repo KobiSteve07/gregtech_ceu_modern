@@ -878,3 +878,41 @@ sides are all grassed in), so a clean face test needs the neighbour broken or a
 standing spot with line of sight; `ctl key esc` takes down/up arguments, and a
 headed window started paused on lost focus ticks on regardless (the tick counter is
 the tell).
+
+## 24. The click matrix: sneak inspects, plain use acts (2026-12-13)
+
+Four reported items: a forge hammer in hand halted machines; un-sneaked, holding a
+block showed the status line instead of opening the screen (the boiler excepted);
+the status text should belong to shift-right-click with an empty hand alone; and
+which side of the pump takes a pipe.
+
+**The fixes.** The hammer halt matched `ends_with("_hammer")`, catching the forge
+hammer *machine's* block item; it now excludes machine blocks. The click matrix is
+rebuilt around the sneak flag and the hand: sneak + item passes through (vanilla's
+place-against-the-face), sneak + empty hand claims for the status line, un-sneaked
++ empty hand opens the screen, un-sneaked + item is the plain use — wrench, hammer,
+insertion, and otherwise the screen (the boiler's behaviour, extended). The
+"has no recipe in this slice" lines are gone. The pump's cache leaves through the
+face its `facing` names, water from below, wrench-aimable (answered, not changed).
+
+Verified in game (headed session, world "Gtceu Test", compressor at 14,68,0):
+
+- **Hammer parity.** Bronze hammer → "The gtceu:lp_steam_compressor is now working";
+  forge-hammer machine item → the message stands (no halt); bronze hammer again →
+  "…is now idle". A toggling forge item would have inverted the last message.
+- **The screen opens un-sneaked, holding a block** (`screen: container`), and an
+  empty-hand un-sneaked click opens it too.
+- **The status line is the sneak click's**: sneak + empty hand reads
+  `…steam compressor x=14 y=68 z=0 steam=0/16000 …` on the machine and
+  `gtceu small pipe x=9 y=69 z=0 fluid=minecraft:water amount=800/800` on the
+  boiler pipe — the pump-fed line still full.
+- **Sneak + cobblestone still places** on the up face (14,69,0), screen shut.
+
+`cargo test` 58/58; `cargo sunrise-mod check` exit 0.
+
+Session notes: `ctl interact` without `--sneak` yields two block uses per call —
+press with the held stack, then a release empty-handed — so a tool click appears to
+halt *and* open the screen at once; the doubling is the harness's, not the engine's
+or the port's, and tool branches were checked by message parity instead. The action
+bar keeps its last message until replaced (useful for parity reads), and chat is not
+drawn while a menu is open.

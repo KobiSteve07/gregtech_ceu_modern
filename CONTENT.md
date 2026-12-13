@@ -360,6 +360,22 @@ A pipe now places against another pipe's face, and the bucket no longer fills a 
   own `BucketItem` behaviour (no `useOn`, emptied by its `Item.use` ray), on a separate
   packet from the block click, so it is the engine's to do and not the pipe's to gate.
 
+## The click-gesture increment (2026-12-13)
+
+The right-click matrix, machines and pipes alike (SOURCE.md carries the reasoning):
+sneak + item places the held block against the face; sneak + empty hand shows the
+status line, and only that click shows it; un-sneaked + empty hand opens the screen
+(a machine without one stays silent); un-sneaked + an item is the plain use — wrench
+turns, hand-tool hammer halts, accepted inputs insert, and everything else opens the
+screen, the boiler's behaviour extended to every machine. The forge hammer machine's
+own block item no longer halts anything: it ends in `_hammer` without being a tool,
+and the halt now matches hand-tool hammers with machine blocks excluded.
+
+The pump's water leg answers a reported question: the cache leaves through the face
+the pump's `facing` names — put the pipe against the front, and rotate the pump with
+a wrench until its front points at the pipe. Water is drawn from the block directly
+below.
+
 ## What is not there
 
 No GUI textures (the screens draw plain fills over the default panel), no emissive

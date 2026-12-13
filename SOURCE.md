@@ -417,11 +417,12 @@ Two reported changes to how a pipe answers a right click:
   `Flow::Cancel`) before looking at the held item, so a pipe in hand was never handed
   to the engine's placement path (`pipe_with_connections` in
   `sunrise-world/src/level/place.rs`) and could not be placed against another pipe's
-  face. The arm now claims only an **empty-hand** click — to read the pipe's status
-  line, as it always did — and returns `Flow::Continue` for anything held, so the
-  engine places a pipe in hand against the clicked face and writes the connection arms
-  itself. The bucket-into-the-pipe-tank fill (`fill_pipe_water`) is gone with it: the
-  pump is the pipe's water source now, and GTM's pipes carry no bucket interaction.
+  face. The arm now claims only a **sneak-click with an empty hand** — the status line,
+  which moved to that gesture with the rest of the matrix below — and returns
+  `Flow::Continue` for anything else, so the engine places a pipe in hand against the
+  clicked face and writes the connection arms itself. The bucket-into-the-pipe-tank
+  fill (`fill_pipe_water`) is gone with it: the pump is the pipe's water source now,
+  and GTM's pipes carry no bucket interaction.
 - **What a bucket does on a pipe is the engine's, and it is not gateable here.** With
   the fill gone, a bucket right-clicked on a pipe still puts water in the *world* —
   but that is `BucketItem`'s own behaviour, not the port's: the engine carries no
@@ -433,23 +434,36 @@ Two reported changes to how a pipe answers a right click:
   the honest reading — the claim could not stop the water, and the pipe's tank was never
   the bucket's target.
 
-## The sneak-click increment — placing against a machine face (2026-12-12)
+## The click-gesture increment — sneak inspects, plain use acts (2026-12-12/13)
 
-A reported follow-up: shift-clicking a steam machine with a block in hand opened the
-machine's UI instead of placing the block on the machine's face. The machine arm of
-`right_click_block` claimed *every* click before reading anything else, and vanilla's
-rule — a sneaking player skips a block's use and places the held block against the
-clicked face — never got its turn. The handler now reads the clicker's shift state
-(`PlayerRef::is_secondary_use_active`, the server-side copy of the sneak flag) first:
-a sneak click passes through untouched for machines and pipes alike, so the engine's
-own placement runs and the machine's screen stays shut. An un-sneaked click keeps the
-old behaviour exactly — insert, tool turn/halt, status line, or the screen.
+Two reported follow-ups shaped the matrix: shift-clicking a steam machine with a
+block in hand opened the machine's UI instead of placing the block on its face; and
+right-clicking a machine with a block in hand (un-sneaked) showed the status line
+instead of opening the screen, while the boiler opened its screen properly. The old
+arm claimed *every* click before reading anything else, so neither vanilla's rules
+nor the port's own screen got their turn. The handler now reads the clicker's shift
+state (`PlayerRef::is_secondary_use_active`, the server-side copy of the sneak flag)
+and splits four ways, for machines and pipes alike:
 
-One judgment call goes with it: the pass-through is total. Sneaking with a wrench no
-longer turns the machine, and sneaking with fuel no longer inserts it — vanilla's
-sneak means "do not use the block", tools included, and a handler that peeked at the
-held item to decide would be guessing at intent the click never stated. GT's own
-`useOn` arms gate on the same flag where they care about sneak at all.
+- **Sneak + item in hand** passes through untouched: vanilla's rule — a sneaking
+  player skips a block's use and places the held block against the clicked face —
+  runs in the engine, machine faces included.
+- **Sneak + empty hand** claims and shows the status line: the inspect gesture, and
+  the only click that shows it now.
+- **Un-sneaked + empty hand** opens the screen, as a chest opens on use; a machine
+  without one (the turbine) stays silent.
+- **Un-sneaked + an item** is the plain use: the wrench turns, a hand-tool hammer
+  halts, an accepted input goes in by hand — and anything else opens the screen, the
+  boiler's behaviour extended to every machine. The "has no recipe in this slice"
+  messages are gone with them.
+
+Two judgment calls go with it. The sneak pass-through is total: sneaking with a
+wrench no longer turns the machine and sneaking with fuel no longer inserts it —
+vanilla's sneak means "do not use the block", tools included. And the hammer halt
+matches hand-tool hammers only: the forge hammer *machine's* own block item ends in
+`_hammer` without being a tool, and matching the suffix alone made holding it halt
+every machine it clicked (reported); `!is_machine(&held_id)` excludes it, as the
+mining hammer's exclusion always did.
 
 ## What is not carried (and why)
 

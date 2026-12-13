@@ -307,6 +307,33 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
   tank is untouched. It is left as the engine's, since suppressing it would mean gating
   every bucket's item use, which is not the pipe's to gate.
 
+## Judgments on reported observations (2026-12-13)
+
+- **A forge hammer in hand halted machines** (reported): the halt matched
+  `ends_with("_hammer")`, and the forge hammer *machine's* own block item ends in
+  `_hammer` without being a tool. The halt now excludes machine blocks
+  (`!is_machine(&held_id)`), as the mining hammer's exclusion always did; the
+  hand-tool hammers still halt. Verified by message parity on the compressor:
+  hammer → "working", forge-hammer item → message unchanged, hammer → "idle"
+  (a toggling forge item would have flipped the last message).
+- **The status line showed where a screen should open** (reported): un-sneaked,
+  holding a block, the machine said "no recipe"/status instead of opening its
+  screen — the boiler was the exception that behaved. The matrix is now: sneak +
+  item places; sneak + empty hand inspects (status, the only click that shows it);
+  un-sneaked + empty hand opens the screen; un-sneaked + item is the plain use —
+  tools, insertion, and otherwise the screen. The "no recipe in this slice" lines
+  are gone with it.
+- **Which pump side takes a pipe** (asked): the front — the face the pump's
+  `facing` names — and water is drawn from the block below; a wrench aims the
+  front at the pipe. Documented in CONTENT.md.
+- **Test-harness trap found while verifying the above**: `ctl interact` without
+  `--sneak` produces *two* block uses per call — the press carries the held stack,
+  then a release arrives empty-handed — so a non-sneaked tool click appears to both
+  halt and open the screen: the release's empty hand lands in the open-the-screen
+  arm. A real right-click is a single use; the doubling is the harness's. Tool
+  branches were therefore verified by message parity across clicks (halt, no-toggle,
+  reverse), not by a single screenshot's worth of effects.
+
 ## Upstream defects fixed
 
 None found. The one inconsistency worth noting is not a defect: `OreRecipeHandler` calls

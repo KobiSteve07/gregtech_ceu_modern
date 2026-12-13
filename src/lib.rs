@@ -97,7 +97,7 @@ const KEY_DRY: &str = "dry";
 const KEY_PROGRESS: &str = "progress";
 const KEY_ENERGY: &str = "energy";
 const KEY_FLUIDS: &str = "fluids";
-/// GT's `setActive` flag: the hard hammer's halt, kept in the saved data so
+/// GT's `setActive` flag: a hand-tool hammer's halt, kept in the saved data so
 /// the ticks' status writes cannot undo it. A missing key means active.
 const KEY_ACTIVE: &str = "active";
 // The pipe's saved keys: its tick counter, on GT's five-tick export cycle,
@@ -160,7 +160,8 @@ fn read_bool(nbt: &Compound, key: &str) -> bool {
 }
 
 /// Whether the machine at the saved data is switched on, as GT's `isActive`:
-/// every machine starts active, and only the hard hammer halts it.
+/// every machine starts active, and only a hand-tool hammer halts it — the
+/// forge hammer machine's own block item ends in `_hammer` but is no tool.
 fn read_active(nbt: &Compound) -> bool {
     match nbt.get(&KEY_ACTIVE.into()) {
         Some(Tag::Int(value)) => *value != 0,
@@ -619,30 +620,27 @@ impl Hooks for Mod {
         let Some(name) = block_at(host, level, pos) else {
             return Flow::Continue;
         };
-        // A sneak click is the engine's, as in vanilla: sneaking skips a
-        // block's use and places the held block against the clicked face,
-        // which is how blocks land on a machine's own faces. Claiming a
-        // sneak click here would open the machine's screen instead, so every
-        // machine and pipe lets a sneak click pass through untouched.
-        if host
+        // The click's gesture splits on the sneak flag and the hand. Sneaking
+        // with an item in hand is the engine's, as in vanilla: the held block
+        // places against the clicked face, a machine's faces included. Sneaking
+        // with an empty hand is the inspect gesture — the status line, and the
+        // only click that shows it. Every other click is a plain use: the
+        // screen opens, accepted items go in by hand, and the tools act.
+        let sneaking = host
             .player(event.click.player)
             .and_then(|p| p.is_secondary_use_active(host))
-            == Some(true)
-        {
-            return Flow::Continue;
-        }
-        // A pipe is not claimed when an item is in hand: a pipe in hand places
-        // against a pipe face through the engine's own placement. An empty hand
-        // claims its click to read the pipe's status line, as it always did. A
-        // bucket is left to the engine too: the port's bucket-into-the-pipe-tank
-        // fill is gone (the pump is the pipe's water source now), and what a
-        // bucket does on a pipe is the engine's own — `BucketItem` has no
-        // `useOn`, so the block click passes and the bucket empties by its
-        // `Item.use` ray, placing water in the world. That item use is a separate
-        // packet from this block click, so no claim here gates it; the pipe's own
-        // tank is untouched either way.
+            == Some(true);
         if !is_machine(&name) {
-            if (name == PIPE_SMALL || name == PIPE_NORMAL) && event.click.stack.is_none() {
+            // A pipe is not claimed when an item is in hand: a pipe in hand
+            // places against a pipe face through the engine's own placement,
+            // and a bucket's water is the engine's own — `BucketItem` has no
+            // `useOn`, so the block click passes and the bucket empties by its
+            // `Item.use` ray, a separate packet no claim here gates. The
+            // pipe's own tank is untouched either way.
+            if (name == PIPE_SMALL || name == PIPE_NORMAL)
+                && event.click.stack.is_none()
+                && sneaking
+            {
                 let Some(player) = host.player(event.click.player) else {
                     return Flow::Continue;
                 };
@@ -654,6 +652,19 @@ impl Hooks for Mod {
             }
             return Flow::Continue;
         }
+        if sneaking {
+            if event.click.stack.is_some() {
+                return Flow::Continue;
+            }
+            let Some(player) = host.player(event.click.player) else {
+                return Flow::Continue;
+            };
+            let line = status_text(host, level, pos, "");
+            let _ = player.action_bar(host, Text::literal(line));
+            event.cancelled = true;
+            *event.cancellation_result = InteractionResult::SuccessServer;
+            return Flow::Cancel;
+        }
         // Claim the click: the item is not placed against the machine and no
         // block use runs, as the retired helper cancelling the hook did.
         event.cancelled = true;
@@ -664,23 +675,18 @@ impl Hooks for Mod {
         };
         let Some(held) = event.click.stack.cloned() else {
             // An empty-hand click opens the machine's screen, as a chest opens
-            // on use; the status line's numbers live on the screen's gauges.
-            // A machine without a menu (the turbine) keeps the line.
-            let mut opened = false;
-            if let Some(entity) = host.block_entity(level, pos) {
-                opened = player.open_menu(host, entity).unwrap_or(false);
-            }
-            if !opened {
-                let line = status_text(host, level, pos, "");
-                let _ = player.action_bar(host, Text::literal(line));
-            }
+            // on use; a machine without a menu stays silent.
+            open_screen(host, level, pos, player);
             return Flow::Cancel;
         };
         let held_id = item_id(host, held.item());
         // GT's hand tools act on the machine instead of inserting into it:
         // the wrench turns its facing one step (`BlockRotatingBehavior`),
-        // the hard hammer toggles whether it works. The mining hammer digs
-        // and is no machine tool, so its id is excluded.
+        // the hand-tool hammers toggle whether it works. The mining hammer
+        // digs and is no machine tool, and the forge hammer machine's own
+        // block item ends in `_hammer` without being one — both are excluded;
+        // the reported idle-halt with a forge hammer in hand was that last
+        // slip matching the suffix alone.
         if held_id.ends_with("_wrench") {
             let facing = level
                 .block_property(host, pos, FACING)
@@ -706,7 +712,10 @@ impl Hooks for Mod {
             );
             return Flow::Cancel;
         }
-        if held_id.ends_with("_hammer") && !held_id.ends_with("_mining_hammer") {
+        if held_id.ends_with("_hammer")
+            && !held_id.ends_with("_mining_hammer")
+            && !is_machine(&held_id)
+        {
             // GT's `setActive`: the halt lives in the machine's saved data, so
             // it survives the ticks that would otherwise rewrite the status
             // property from the machine's internal state.
@@ -744,68 +753,59 @@ impl Hooks for Mod {
                     }
                     return Flow::Cancel;
                 }
-                if let Some(entity) = host.block_entity(level, pos) {
-                    let _ = player.open_menu(host, entity);
-                }
+                open_screen(host, level, pos, player);
             }
             MACERATOR => {
                 let id = item_id(host, held.item());
-                if macerator_output(&id).is_none() {
-                    say(
+                let moved = if macerator_output(&id).is_some() {
+                    insert(
                         host,
+                        level,
+                        pos,
+                        MACERATOR_INPUT,
                         player,
-                        format!("{id} has no macerator recipe in this slice"),
-                    );
-                    return Flow::Cancel;
-                }
-                let moved = insert(
-                    host,
-                    level,
-                    pos,
-                    MACERATOR_INPUT,
-                    player,
-                    event.click.hand,
-                    &held,
-                );
+                        event.click.hand,
+                        &held,
+                    )
+                } else {
+                    0
+                };
                 if moved > 0 {
                     say(
                         host,
                         player,
                         format!("Inserted {id} x{moved} into the {name}"),
                     );
+                } else {
+                    open_screen(host, level, pos, player);
                 }
             }
             MIXER => {
                 let id = item_id(host, held.item());
-                if id != COPPER_DUST_ITEM && id != TIN_DUST_ITEM {
-                    say(
-                        host,
-                        player,
-                        format!("{id} is not a mixer input in this slice"),
-                    );
-                    return Flow::Cancel;
-                }
                 // The first input slot that takes it, else the second: GT's
                 // mixer sorts its inputs across its slots by content.
-                let mut moved = insert(
-                    host,
-                    level,
-                    pos,
-                    MIXER_INPUT_A,
-                    player,
-                    event.click.hand,
-                    &held,
-                );
-                if moved == 0 {
+                let mut moved = 0;
+                if id == COPPER_DUST_ITEM || id == TIN_DUST_ITEM {
                     moved = insert(
                         host,
                         level,
                         pos,
-                        MIXER_INPUT_B,
+                        MIXER_INPUT_A,
                         player,
                         event.click.hand,
                         &held,
                     );
+                    if moved == 0 {
+                        moved = insert(
+                            host,
+                            level,
+                            pos,
+                            MIXER_INPUT_B,
+                            player,
+                            event.click.hand,
+                            &held,
+                        );
+                    }
                 }
                 if moved > 0 {
                     say(
@@ -813,71 +813,66 @@ impl Hooks for Mod {
                         player,
                         format!("Inserted {id} x{moved} into the {name}"),
                     );
+                } else {
+                    open_screen(host, level, pos, player);
                 }
             }
             STEAM_MACERATOR => {
                 let id = item_id(host, held.item());
-                if macerator_output(&id).is_none() {
-                    say(
+                let moved = if macerator_output(&id).is_some() {
+                    insert(
                         host,
+                        level,
+                        pos,
+                        STEAM_MACERATOR_INPUT,
                         player,
-                        format!("{id} has no macerator recipe in this slice"),
-                    );
-                    return Flow::Cancel;
-                }
-                let moved = insert(
-                    host,
-                    level,
-                    pos,
-                    STEAM_MACERATOR_INPUT,
-                    player,
-                    event.click.hand,
-                    &held,
-                );
+                        event.click.hand,
+                        &held,
+                    )
+                } else {
+                    0
+                };
                 if moved > 0 {
                     say(
                         host,
                         player,
                         format!("Inserted {id} x{moved} into the {name}"),
                     );
+                } else {
+                    open_screen(host, level, pos, player);
                 }
             }
             STEAM_ALLOY_SMELTER => {
                 let id = item_id(host, held.item());
-                if id != COPPER_DUST_ITEM
-                    && id != COPPER_INGOT_ITEM
-                    && id != TIN_DUST_ITEM
-                    && id != TIN_INGOT_ITEM
-                {
-                    say(
-                        host,
-                        player,
-                        format!("{id} is not an alloy smelter input in this slice"),
-                    );
-                    return Flow::Cancel;
-                }
                 // The first input slot that takes it, else the second: GT's
                 // alloy smelter sorts its inputs across its slots by content,
                 // as the mixer's does.
-                let mut moved = insert(
-                    host,
-                    level,
-                    pos,
-                    STEAM_ALLOY_SMELTER_INPUT_A,
-                    player,
-                    event.click.hand,
-                    &held,
-                );
-                if moved == 0 {
+                let mut moved = 0;
+                if id == COPPER_DUST_ITEM
+                    || id == COPPER_INGOT_ITEM
+                    || id == TIN_DUST_ITEM
+                    || id == TIN_INGOT_ITEM
+                {
                     moved = insert(
                         host,
                         level,
                         pos,
-                        STEAM_ALLOY_SMELTER_INPUT_B,
+                        STEAM_ALLOY_SMELTER_INPUT_A,
                         player,
                         event.click.hand,
                         &held,
                     );
+                    if moved == 0 {
+                        moved = insert(
+                            host,
+                            level,
+                            pos,
+                            STEAM_ALLOY_SMELTER_INPUT_B,
+                            player,
+                            event.click.hand,
+                            &held,
+                        );
+                    }
                 }
                 if moved > 0 {
                     say(
@@ -885,40 +880,40 @@ impl Hooks for Mod {
                         player,
                         format!("Inserted {id} x{moved} into the {name}"),
                     );
+                } else {
+                    open_screen(host, level, pos, player);
                 }
             }
             STEAM_EXTRACTOR | STEAM_COMPRESSOR | STEAM_FORGE_HAMMER | STEAM_FURNACE
             | STEAM_ROCK_CRUSHER => {
                 let id = item_id(host, held.item());
-                if simple_steam_recipe(&name, &id).is_none() {
-                    say(
+                let moved = if simple_steam_recipe(&name, &id).is_some() {
+                    insert(
                         host,
+                        level,
+                        pos,
+                        SIMPLE_STEAM_INPUT,
                         player,
-                        format!("{id} has no simple steam machine recipe in this slice"),
-                    );
-                    return Flow::Cancel;
-                }
-                let moved = insert(
-                    host,
-                    level,
-                    pos,
-                    SIMPLE_STEAM_INPUT,
-                    player,
-                    event.click.hand,
-                    &held,
-                );
+                        event.click.hand,
+                        &held,
+                    )
+                } else {
+                    0
+                };
                 if moved > 0 {
                     say(
                         host,
                         player,
                         format!("Inserted {id} x{moved} into the {name}"),
                     );
+                } else {
+                    open_screen(host, level, pos, player);
                 }
             }
-            _ => {
-                let line = status_text(host, level, pos, "");
-                say(host, player, line);
-            }
+            // A machine without a hand-use of its own (the turbine): the
+            // screen opens if it has one, and silence is the honest answer
+            // otherwise — the status line is the sneak click's now.
+            _ => open_screen(host, level, pos, player),
         }
         Flow::Cancel
     }
@@ -1025,6 +1020,16 @@ fn fuel_burn_time(host: &dyn mod_api::Host, stack: &ItemStack) -> u32 {
         .max(0)
         .try_into()
         .unwrap_or(0)
+}
+
+/// Open the machine's screen for a click that inserted nothing, as a chest
+/// opens on use whatever it is handed. A machine without a menu (the turbine)
+/// stays silent: the status line is the sneak click's now, on pipes and
+/// machines alike.
+fn open_screen(host: &mut dyn ServerHost, level: LevelRef, pos: [i32; 3], player: PlayerRef) {
+    if let Some(entity) = host.block_entity(level, pos) {
+        let _ = player.open_menu(host, entity);
+    }
 }
 
 fn say(host: &mut dyn ServerHost, player: PlayerRef, line: String) {
