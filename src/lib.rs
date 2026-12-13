@@ -619,6 +619,18 @@ impl Hooks for Mod {
         let Some(name) = block_at(host, level, pos) else {
             return Flow::Continue;
         };
+        // A sneak click is the engine's, as in vanilla: sneaking skips a
+        // block's use and places the held block against the clicked face,
+        // which is how blocks land on a machine's own faces. Claiming a
+        // sneak click here would open the machine's screen instead, so every
+        // machine and pipe lets a sneak click pass through untouched.
+        if host
+            .player(event.click.player)
+            .and_then(|p| p.is_secondary_use_active(host))
+            == Some(true)
+        {
+            return Flow::Continue;
+        }
         // A pipe is not claimed when an item is in hand: a pipe in hand places
         // against a pipe face through the engine's own placement. An empty hand
         // claims its click to read the pipe's status line, as it always did. A

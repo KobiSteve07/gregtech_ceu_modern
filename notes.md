@@ -279,6 +279,18 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
 
 ## Judgments on reported observations (2026-12-12)
 
+- **Shift-clicking a machine opened its UI instead of placing a block on its face**
+  (reported): the machine arm of `right_click_block` claimed every click before
+  reading anything else, so vanilla's sneak rule — skip the block's use, place the
+  held block against the clicked face — never ran. The handler now checks the
+  clicker's sneak flag (`is_secondary_use_active`) first and lets a sneak click
+  pass through untouched, for machines and pipes alike; the engine places the block
+  and the screen stays shut. Verified in game on the compressor at 14,68,0: a
+  sneak-clicked cobblestone lands on its up face (and again after breaking it),
+  while the same click un-sneaked is claimed with nothing placed, and an empty-hand
+  un-sneaked click still opens the screen. The pass-through is total — a sneak-click
+  wrench no longer turns the machine, as vanilla's "sneak means do not use the
+  block" reads; noted in SOURCE.md as a judgment call.
 - **A fluid pipe would not place against another fluid pipe's face** (reported): the
   pipe arm of `right_click_block` claimed every click on a pipe before reading the held
   item, so a pipe in hand never reached the engine's placement path and no pipe appeared

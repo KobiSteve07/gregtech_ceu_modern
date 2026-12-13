@@ -837,3 +837,44 @@ Session notes: `ctl tp` silently refuses a target whose chunk is not loaded (the
 stays put) — `goto` walks there and loads the chunks instead; a pipe's connection flags
 only correct while its chunk ticks, so a pipe read from across the map can show stale
 arms until the player draws near.
+
+## 23. Shift-click places against a machine face again (2026-12-12)
+
+Reported: shift-clicking a steam machine with a block in hand opened the machine's
+UI instead of placing the block on the machine's face.
+
+**The diagnosis.** The machine arm of `right_click_block` claimed *every* click
+(`event.cancelled = true`, `SuccessServer`, `Flow::Cancel`) before reading anything
+else, and the boiler branch opened its menu for any non-bucket item. Vanilla's rule
+— a sneaking player skips the block's use and places the held block against the
+clicked face — therefore never ran on a machine, and the claim actively fought it.
+
+**The fix.** The handler reads the clicker's sneak flag first
+(`PlayerRef::is_secondary_use_active`, side: both — the server's copy of the shift
+state) and returns `Flow::Continue` for a sneak click, before any machine or pipe
+branch claims anything. The engine's own placement then runs; the screen stays shut.
+An un-sneaked click behaves exactly as before.
+
+Verified in game (headed session, world "Gtceu Test"), on the steam compressor at
+14,68,0 — every other face of it borders grass or another machine, so the up face
+was the test bed:
+
+- **Sneak + cobblestone, un-sneaked A/B on one face.** A sneak-clicked right mouse
+  button placed the cobblestone on the compressor's up face (14,69,0) with the
+  screen still `playing`; breaking it and repeating the *same* click un-sneaked
+  placed nothing (face still air, hotbar still 64) — the claim, not luck; sneaking
+  again placed it once more. Screenshot: `sneak-place-compressor.png`.
+- **The screen still opens un-sneaked.** An empty-hand un-sneaked click on the same
+  face opened the compressor's container screen (`screen: container`), and Escape
+  closed it back to `playing`.
+- **No regression on the pipe arm.** The sneak pass-through sits above both arms, so
+  a held pipe still places through the engine and the empty-hand status line still
+  claims (unchanged from §22, re-exercised by the build's tests).
+
+`cargo test` 58/58; `cargo sunrise-mod check` exit 0.
+
+Session notes: `ctl look-at` refuses a face another block covers (the compressor's
+sides are all grassed in), so a clean face test needs the neighbour broken or a
+standing spot with line of sight; `ctl key esc` takes down/up arguments, and a
+headed window started paused on lost focus ticks on regardless (the tick counter is
+the tell).

@@ -433,6 +433,24 @@ Two reported changes to how a pipe answers a right click:
   the honest reading — the claim could not stop the water, and the pipe's tank was never
   the bucket's target.
 
+## The sneak-click increment — placing against a machine face (2026-12-12)
+
+A reported follow-up: shift-clicking a steam machine with a block in hand opened the
+machine's UI instead of placing the block on the machine's face. The machine arm of
+`right_click_block` claimed *every* click before reading anything else, and vanilla's
+rule — a sneaking player skips a block's use and places the held block against the
+clicked face — never got its turn. The handler now reads the clicker's shift state
+(`PlayerRef::is_secondary_use_active`, the server-side copy of the sneak flag) first:
+a sneak click passes through untouched for machines and pipes alike, so the engine's
+own placement runs and the machine's screen stays shut. An un-sneaked click keeps the
+old behaviour exactly — insert, tool turn/halt, status line, or the screen.
+
+One judgment call goes with it: the pass-through is total. Sneaking with a wrench no
+longer turns the machine, and sneaking with fuel no longer inserts it — vanilla's
+sneak means "do not use the block", tools included, and a handler that peeked at the
+held item to decide would be guessing at intent the click never stated. GT's own
+`useOn` arms gate on the same flag where they care about sneak at all.
+
 ## What is not carried (and why)
 
 - The **GUI textures** (`gui/...` widget sprites behind `createUI`): the screens exist
