@@ -53,6 +53,19 @@ stays as a fallback). Operational notes for the Sunrise side, learned the hard w
   is 100000, the macerator's input/output 100000/100001), and `click-slot` moves the
   cursor stack — pick the stack up from its hotbar slot first. Mod `say`-style feedback
   lands on the action bar, not chat; read it with `messages`.
+- **Recipe browsing: the built-in JEI.** Sunrise ships a JEI 26.3 port as a
+  built-in extra (`extras/mods/jei` → `libjei.so` in the version dir,
+  `builtin = true, default_enabled = false`); it is on by adding a `mod.jei:true`
+  line to `~/.local/share/sunrise/game/sunrise-mods.txt` beside `options.txt`,
+  resolved at startup. The overlay draws beside any screen with slots or a menu —
+  the inventory, containers, the machine screens — with page arrows and an
+  Ingredient Filter box (`@gtceu` filters to this mod's items); it indexes recipes
+  through the same `recipes_of_type` table, so the 52 files of `data/gtceu/recipe/`
+  are browsable, but the steam machines' processing tables are runtime constants in
+  `src/runtime.rs`, not recipe files, and do not appear yet. ctl's synthetic screen
+  clicks and character taps do not reach screen input (widget focus works, slot and
+  page clicks and typing do not) — browsing recipe pages needs a real mouse in the
+  headed window. See VALIDATION §26.
 - **Verified on Sunrise:** the hand-tool progression (32 tools + the mortar) and the
   bronze alloying chain — grind (ingot + mortar tag → dust), mix (3 copper dust + 1 tin
   dust → 4 bronze dust over 400 ticks at 8 EU/t, off turbine-transferred EU), and smelt

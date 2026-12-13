@@ -954,3 +954,50 @@ Session notes: placing a pump over water needs a solid neighbour first (a cobble
 chained from shore), `place` refuses a cell holding a block, and a stray test
 pump one block away silently blocked two faces — `looking-at` before each aim
 saves a round trip.
+
+## 26. Recipe verification through the built-in JEI (2026-12-13)
+
+Asked: push the session's increments, and enable JEI so recipes can be verified in
+game. The push landed first (`521b27b..f07a3ff`); this section records the JEI half.
+
+**What Sunrise offers.** A built-in extra, not an external mod: `extras/mods/jei`
+(MIT, ported from JEI 26.3 onto the typed API) ships as `libjei.so` in every version
+dir with `builtin = true, default_enabled = false` in its manifest. Enabling is one
+line — `mod.jei:true` in `sunrise-mods.txt` beside `options.txt` (the `ModList`),
+resolved at startup — added here; the port's code is untouched. An earlier attempt at
+a custom viewer on the engine's `panel_recipes` item-panel API was built, compiled,
+tested and **reverted** once the built-in was found: same recipe table underneath,
+real JEI search and bookmarks on top.
+
+Verified in game (headed session, world "Gtceu Test", ctl dir
+`native-814d486-5c14a4841cf2`):
+
+- **Loaded.** `.sunrise-cache/mod-content/<stamp>/sunrise-enabled-mods.json` lists
+  `"jei":"both"` beside `gtceu`.
+- **Overlay.** The creative inventory (`open-inventory`) draws it beside the window:
+  page arrows (1/35), the ingredient grid and the Ingredient Filter box. The overlay
+  only draws on screens with slots or a menu (`is_jei_overlay_screen`), never in
+  first person; O toggles it there.
+- **Our content.** `@gtceu` in the filter narrows the list to **2 pages of the
+  port's items** — bronze and iron tools, plates, dusts, pipes, the machine blocks.
+  Search prefixes work as in JEI (`@mod`, `&namespace:path`, `$tag`, `%tab`).
+- **The machine workflow.** `interact` on the LV macerator at 11,68,0 opens its
+  "Basic Macerator" screen with the filtered panel beside it; the filter survives
+  the screen change.
+- **Recipe indexing (source).** JEI's vanilla plugin feeds `host.recipes_of_type`
+  for crafting, cooking, stonecutting, smithing and brewing into its registry — the
+  same table that carries this mod's `data/gtceu/recipe/*.json` — so the 52 files
+  are browsable, and clicking an ingredient opens its recipe page. The steam
+  machines' processing tables are runtime constants in `src/runtime.rs`, not recipe
+  files, so they do not appear yet (notes.md carries the gap).
+
+**Harness gap.** ctl's synthetic screen input does not reach screen handlers:
+`click-at` moves the cursor and even focuses widgets (the search box took focus),
+but presses read `screen.mouse`, which stays stale inside the synthesised burst —
+slot and page-button clicks never land, on the JEI overlay *or* the creative
+screen's own slots — and character key taps do not type into focused text fields
+(clipboard paste with ctrl+v does). The recipe-page render was therefore not
+captured headless; a real mouse in the headed window finishes the check.
+
+No code change: `cargo test` 58/58 and `cargo sunrise-mod check` exit 0 on the
+untouched tree at `f07a3ff`; the smod was rebuilt from it and reinstalled.
