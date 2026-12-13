@@ -619,7 +619,27 @@ impl Hooks for Mod {
         let Some(name) = block_at(host, level, pos) else {
             return Flow::Continue;
         };
-        if !is_machine(&name) && name != PIPE_SMALL && name != PIPE_NORMAL {
+        // A pipe is not claimed when an item is in hand: a pipe in hand places
+        // against a pipe face through the engine's own placement. An empty hand
+        // claims its click to read the pipe's status line, as it always did. A
+        // bucket is left to the engine too: the port's bucket-into-the-pipe-tank
+        // fill is gone (the pump is the pipe's water source now), and what a
+        // bucket does on a pipe is the engine's own — `BucketItem` has no
+        // `useOn`, so the block click passes and the bucket empties by its
+        // `Item.use` ray, placing water in the world. That item use is a separate
+        // packet from this block click, so no claim here gates it; the pipe's own
+        // tank is untouched either way.
+        if !is_machine(&name) {
+            if (name == PIPE_SMALL || name == PIPE_NORMAL) && event.click.stack.is_none() {
+                let Some(player) = host.player(event.click.player) else {
+                    return Flow::Continue;
+                };
+                let line = status_text(host, level, pos, "");
+                let _ = player.action_bar(host, Text::literal(line));
+                event.cancelled = true;
+                *event.cancellation_result = InteractionResult::SuccessServer;
+                return Flow::Cancel;
+            }
             return Flow::Continue;
         }
         // Claim the click: the item is not placed against the machine and no
@@ -645,30 +665,6 @@ impl Hooks for Mod {
             return Flow::Cancel;
         };
         let held_id = item_id(host, held.item());
-        // The pipe's one hand interaction: a water bucket fills its tank and
-        // comes back empty, as the boiler's does. GTM's own water source for
-        // pipes is the primitive pump's output hatch, which the port does not
-        // carry; the bucket is the port's fluid-container idiom. A pipe has
-        // no screen and no facing to turn, so nothing else acts on one.
-        if name == PIPE_SMALL || name == PIPE_NORMAL {
-            if held_id == WATER_BUCKET_ITEM {
-                let moved = fill_pipe_water(host, level, pos, player, event.click.hand);
-                if moved > 0 {
-                    say(
-                        host,
-                        player,
-                        format!("Filled the {name} with {moved} mB of water"),
-                    );
-                } else {
-                    say(
-                        host,
-                        player,
-                        format!("The {name} is full or holds another fluid"),
-                    );
-                }
-            }
-            return Flow::Cancel;
-        }
         // GT's hand tools act on the machine instead of inserting into it:
         // the wrench turns its facing one step (`BlockRotatingBehavior`),
         // the hard hammer toggles whether it works. The mining hammer digs
@@ -2959,45 +2955,6 @@ fn give_empty_bucket(host: &mut dyn ServerHost, player: PlayerRef, hand: Hand) {
             });
         }
     }
-}
-
-/// A water bucket fills a pipe's one tank and comes back empty: the port's
-/// water source for pipes, GTM's primitive pump output hatch not being
-/// carried. A pipe holding another fluid refuses the bucket, and one already
-/// at its capacity refuses too.
-fn fill_pipe_water(
-    host: &mut dyn ServerHost,
-    level: LevelRef,
-    pos: [i32; 3],
-    player: PlayerRef,
-    hand: Hand,
-) -> u32 {
-    let Some(mut data) = entity_data(host, level, pos) else {
-        return 0;
-    };
-    let capacity = match block_at(host, level, pos).as_deref() {
-        Some(PIPE_SMALL) => PIPE_SMALL_CAPACITY,
-        Some(PIPE_NORMAL) => PIPE_NORMAL_CAPACITY,
-        _ => return 0,
-    };
-    let mut tanks = read_tanks(&data, 1);
-    let held = tanks.first().and_then(|tank| tank.0.as_deref());
-    if held.is_some_and(|fluid| fluid != WATER) {
-        return 0;
-    }
-    let room = (capacity - tank_amount(&tanks, 0, WATER)).max(0);
-    let moved = 1000.min(room) as u32;
-    if moved == 0 {
-        return 0;
-    }
-    let now = tank_amount(&tanks, 0, WATER) + moved as i32;
-    set_tank(&mut tanks, 0, WATER, now);
-    write_tanks(&mut data, &tanks);
-    merge_data(host, level, pos, data);
-    if !player.is_creative(host).unwrap_or(false) {
-        give_empty_bucket(host, player, hand);
-    }
-    moved
 }
 
 /// Fill a machine's input tank from outside (`/gtceu fill`): the pipe a player

@@ -224,12 +224,18 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
    a random `RNG.nextInt(20)` so a long line does not synchronise; the port's `pipe_ticks`
    starts at 0, so every pipe passes on the same ticks. The cadence (every 5) and the
    half-capacity ceiling are GT's; only the random phase is not.
-10. **The bucket is the pipe's water source.** GTM's pipes take water only from the
-    primitive water pump's output hatch (a multiblock this slice does not carry) and have
-    no bucket use of their own; the port gives the pipe the boiler's hand interaction —
-    a water bucket fills its tank 1000 mB at a time and comes back empty — so the water
-    leg is reachable at all. The wiki's shutters (shift-right-click one-way pipe sides)
-    are likewise not carried; a pipe side is neither input- nor output-only here.
+10. **The pipe has no bucket interaction; the pump is its water source.** GTM's pipes
+    take water only from the primitive water pump's output hatch (a multiblock this slice
+    does not carry) and have no bucket use of their own. The port first gave the pipe the
+    boiler's hand interaction (a water bucket fills its tank 1000 mB at a time) so the
+    water leg was reachable, but removed it when `gtceu:lp_steam_pump` landed (see 11) —
+    the pump is the pipe's water source. A bucket right-clicked on a pipe now does what
+    the engine does on its own: `BucketItem` carries no `useOn`, so the block click passes
+    and the bucket empties by its `Item.use` ray, placing water in the *world* (the pipe's
+    tank is untouched). That item use is a separate packet from the block click, so the
+    pipe's click handler neither causes nor can gate it. The wiki's shutters
+    (shift-right-click one-way pipe sides) are likewise not carried; a pipe side is
+    neither input- nor output-only here.
  11. **The steam pump is the port's own machine.** GTM 7.0.2 carries no steam pump — its
      pumps are the electric `PumpMachine` and the primitive pump multiblock — so
      `gtceu:lp_steam_pump` is grounded in the electric pump's behaviour (16-bucket cache,
@@ -270,6 +276,24 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
   coordinates would locate it — until then this reads as an engine gap to report upstream
   (vanilla would let grass spread under a non-opaque cover), not a port defect, and the
   pipe's template is not implicated.
+
+## Judgments on reported observations (2026-12-12)
+
+- **A fluid pipe would not place against another fluid pipe's face** (reported): the
+  pipe arm of `right_click_block` claimed every click on a pipe before reading the held
+  item, so a pipe in hand never reached the engine's placement path and no pipe appeared
+  on the clicked face. The arm now claims only an empty-hand click (the status line) and
+  returns `Flow::Continue` for a held item, so the engine places the pipe and writes the
+  connection arms. Verified in game on the west and up faces: the new pipe lands on the
+  face, both pipes' arms update, and the pump-fed line still reads 800/800.
+- **Removing the bucket into the pipe** (reported): `fill_pipe_water` is gone — the pump
+  is the pipe's water source now, and GTM's pipes carry no bucket interaction. One
+  judgment call: a bucket right-clicked on a pipe still puts water in the *world*, but
+  that is the engine's own `BucketItem` behaviour (no `useOn`, so the block click passes
+  and the bucket empties by its `Item.use` ray), delivered on a separate packet from the
+  block click — the pipe's click handler neither causes it nor can gate it, and the pipe's
+  tank is untouched. It is left as the engine's, since suppressing it would mean gating
+  every bucket's item use, which is not the pipe's to gate.
 
 ## Upstream defects fixed
 

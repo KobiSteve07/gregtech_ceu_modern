@@ -793,3 +793,47 @@ Session notes: the headed window again starts paused on lost focus and the
 `pause_menu` debug flag stays True while the world ticks at 20 t/s (the tick
 counter is the tell); `ctl interact` needs the block coordinates, not just the
 crosshair.
+
+## 22. The pipe places against a pipe face, and the bucket leaves the pipe (2026-12-12)
+
+Two reported changes: a fluid pipe would not place against another fluid pipe's
+face, and the bucket should no longer put water into a pipe now that the pump
+exists.
+
+**The diagnosis.** The pipe arm of `right_click_block` claimed *every* click on a
+pipe — `event.cancelled = true`, `SuccessServer`, `Flow::Cancel` — before it read
+the held item, so a pipe in hand was never handed to the engine's placement path
+(`pipe_with_connections`) and nothing appeared on the clicked face. The bucket arm
+(`fill_pipe_water`) was the port's own pipe-water feature, superseded by the pump.
+
+**The fix.** The arm now claims only an empty-hand click (the pipe's status line)
+and returns `Flow::Continue` for anything held, so the engine places a pipe in hand
+against the clicked face. `fill_pipe_water` is removed.
+
+Verified in game (headed session, world "Gtceu Test"):
+
+- Right-clicking the **west face** of the boiler pipe at 9,69,0 with a pipe in hand
+  places a new pipe at 8,69,0; the two pipes' arms update to join (`west=true` /
+  `east=true`). Right-clicking its **up face** places one at 9,70,0 (`down=true`).
+- The empty-hand click still reads the status line (`gtceu small pipe … fluid=water
+  amount=800/800`), and the pump-fed line still runs 800/800.
+- The bucket no longer fills a pipe: `fill_pipe_water` is gone, so a bucket
+  right-clicked on a pipe leaves the pipe's tank empty.
+
+**The bucket's world water, traced.** A bucket right-clicked on a pipe still puts
+water in the *world*, and it took a clean test (an isolated pipe on dry ground, all
+neighbours air) to place it: the water appeared on the clicked face and flowed. It is
+the engine's own `BucketItem` behaviour, not the port's — the engine carries no
+`BucketItem.useOn` ("a bucket clicked on a block passes"), so the block click is left
+running and the bucket empties by its `Item.use` ray, placing a water source where the
+player looks. That item use rides a separate packet from the `RightClickBlock` this hook
+answers, so no claim in the pipe's click handler gates it; the pipe's tank is untouched
+either way. It is left as the engine's, since gating it would mean gating every
+bucket's item use, which is not the pipe's to gate.
+
+`cargo test` 58/58; `cargo sunrise-mod check` exit 0.
+
+Session notes: `ctl tp` silently refuses a target whose chunk is not loaded (the player
+stays put) — `goto` walks there and loads the chunks instead; a pipe's connection flags
+only correct while its chunk ticks, so a pipe read from across the map can show stale
+arms until the player draws near.

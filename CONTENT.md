@@ -344,6 +344,22 @@ on the boiler filled (`fluid=water 800/800`) and the boiler's water tank went
 0 → 16000 — the full world → pump → pipe → boiler leg — with the pipe's arms
 joining the pump and the boiler.
 
+## The pipe-click increment (2026-12-12)
+
+A pipe now places against another pipe's face, and the bucket no longer fills a pipe:
+
+- **Face placement.** The pipe's right-click arm used to claim every click on a pipe
+  before reading the held item, so a pipe in hand was never placed. It now claims only
+  an empty-hand click (the status line) and leaves a held item to the engine, which
+  places the pipe on the clicked face and writes the connection arms. Verified in game:
+  a pipe right-clicked onto the west face of the boiler pipe lands at 8,69,0 and onto
+  its up face at 9,70,0, both pipes' arms updating to join.
+- **The bucket's exit.** `fill_pipe_water` is removed — the pump is the pipe's water
+  source now, and GTM's pipes carry no bucket interaction. A bucket right-clicked on a
+  pipe leaves the pipe's tank empty; the water it puts in the *world* is the engine's
+  own `BucketItem` behaviour (no `useOn`, emptied by its `Item.use` ray), on a separate
+  packet from the block click, so it is the engine's to do and not the pipe's to gate.
+
 ## What is not there
 
 No GUI textures (the screens draw plain fills over the default panel), no emissive

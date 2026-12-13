@@ -330,6 +330,8 @@ The pipe network's two missing legs, both grounded in GTM 7.0.2's source:
   (800/2400), refuses any other fluid, and swaps to the empty bucket through the shared
   `give_empty_bucket` (creative keeps both). The pipe arm of `right_click_block` claims
   the click and cancels it, as the machine arms do; a pipe has no screen and no facing.
+  *(This arm was removed once the pump landed — see the pipe-click increment below: the
+  pump is the pipe's water source, and GTM's pipes carry no bucket interaction.)*
 
 Not carried, and why: the primitive pump's output hatch (GTM's only pipe water source,
 a multiblock), the wiki's shutters (shift-right-click one-way pipe sides), and the pipe
@@ -405,6 +407,31 @@ behaviour, in the `lp_steam` family — a stated deviation, not a GTM machine:
 The engine carries vanilla fluid flow (`level/fluids.rs`, water tick delay 5), so
 the drained block below the pump refills from the surrounding body and the pump
 keeps drawing, as GT's does.
+
+## The pipe-click increment — face placement, and the bucket's exit
+
+Two reported changes to how a pipe answers a right click:
+
+- **A pipe in hand places against a pipe face.** The pipe arm of `right_click_block`
+  claimed *every* click on a pipe (`event.cancelled = true`, `SuccessServer`,
+  `Flow::Cancel`) before looking at the held item, so a pipe in hand was never handed
+  to the engine's placement path (`pipe_with_connections` in
+  `sunrise-world/src/level/place.rs`) and could not be placed against another pipe's
+  face. The arm now claims only an **empty-hand** click — to read the pipe's status
+  line, as it always did — and returns `Flow::Continue` for anything held, so the
+  engine places a pipe in hand against the clicked face and writes the connection arms
+  itself. The bucket-into-the-pipe-tank fill (`fill_pipe_water`) is gone with it: the
+  pump is the pipe's water source now, and GTM's pipes carry no bucket interaction.
+- **What a bucket does on a pipe is the engine's, and it is not gateable here.** With
+  the fill gone, a bucket right-clicked on a pipe still puts water in the *world* —
+  but that is `BucketItem`'s own behaviour, not the port's: the engine carries no
+  `BucketItem.useOn` ("a bucket clicked on a block passes"), so the block click is
+  left running and the bucket empties by its `Item.use` ray, placing a water source
+  where the player looks. That item use is a separate packet from the `RightClickBlock`
+  this hook answers, so no claim here gates it; the pipe's own tank is untouched either
+  way. Leaving the held bucket to the engine (rather than claiming it as a no-op) is
+  the honest reading — the claim could not stop the water, and the pipe's tank was never
+  the bucket's target.
 
 ## What is not carried (and why)
 
