@@ -402,7 +402,11 @@ behaviour, in the `lp_steam` family — a stated deviation, not a GTM machine:
   cache out the front; `push_pipe` and `push_steam` learn the pump's steam tank as
   a taker (two-tank rewrites so the water cache survives); `fill_tank` and
   `status_text` learn the pump; the zero-slot `machine_0` menu gives it a screen
-  of its two tank gauges and its cycle.
+  of its two tank gauges and its cycle. The cycle advances only while the pump can
+  pump — water below, steam at its threshold, room in the cache — so neither the
+  screen's cycle bar nor the status line runs dry of supplies (reported); it
+  resumes from where it stood when supply returns, as GT's progress follows work
+  rather than world time.
 
 The engine carries vanilla fluid flow (`level/fluids.rs`, water tick delay 5), so
 the drained block below the pump refills from the surrounding body and the pump

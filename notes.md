@@ -326,6 +326,14 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
 - **Which pump side takes a pipe** (asked): the front — the face the pump's
   `facing` names — and water is drawn from the block below; a wrench aims the
   front at the pipe. Documented in CONTENT.md.
+- **The pump's progress bar ran without steam** (reported): the cycle counter
+  advanced every tick while the screen's bar and the status line read
+  `ticks % 80` from it, so a pump with an empty steam tank still showed its bar
+  travelling. The counter now advances only on ticks where the pump can pump —
+  water below, steam at its threshold, room in the cache — and resumes from where
+  it stood otherwise. Verified frozen at zero steam (a placed pump over water,
+  two reads six seconds apart, identical lines) and frozen mid-cycle on the rig
+  pump whose full cache had nowhere to drain.
 - **Test-harness trap found while verifying the above**: `ctl interact` without
   `--sneak` produces *two* block uses per call — the press carries the held stack,
   then a release arrives empty-handed — so a non-sneaked tool click appears to both

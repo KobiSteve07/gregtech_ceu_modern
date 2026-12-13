@@ -1352,8 +1352,6 @@ fn tick_pump(scope: &mut mod_api::BlockEntityScope<'_>) {
         return;
     };
     let mut tanks = read_tanks(&data, 2);
-    let ticks = read_int(&data, KEY_PUMP_TICKS) + 1;
-    write_int(&mut data, KEY_PUMP_TICKS, ticks);
 
     let steam = tank_amount(&tanks, PUMP_STEAM, STEAM);
     let water = tank_amount(&tanks, PUMP_WATER, WATER);
@@ -1367,7 +1365,18 @@ fn tick_pump(scope: &mut mod_api::BlockEntityScope<'_>) {
     let ready = water_below
         && steam >= PUMP_STEAM_PER_OPERATION
         && room >= PUMP_WATER_PER_OPERATION;
-    if ticks % PUMP_CYCLE_TICKS as i32 == 0 && ready {
+    // The cycle advances only while the pump can pump: with no steam in the
+    // tank — or no water below, or no room in the cache — the counter stands
+    // still instead of counting world time, so the bar does not run dry of
+    // supplies (reported). It resumes from where it stood when supply returns.
+    let ticks = if ready {
+        let t = read_int(&data, KEY_PUMP_TICKS) + 1;
+        write_int(&mut data, KEY_PUMP_TICKS, t);
+        t
+    } else {
+        read_int(&data, KEY_PUMP_TICKS).max(0)
+    };
+    if ready && ticks % PUMP_CYCLE_TICKS as i32 == 0 {
         // Spend the water block below, as GTM's `setBlockAndUpdate(pos, AIR)`.
         if let Some(air) = host.block_state_id("minecraft:air") {
             let _ = level.set_block(

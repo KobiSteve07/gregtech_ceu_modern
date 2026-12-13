@@ -916,3 +916,41 @@ halt *and* open the screen at once; the doubling is the harness's, not the engin
 or the port's, and tool branches were checked by message parity instead. The action
 bar keeps its last message until replaced (useful for parity reads), and chat is not
 drawn while a menu is open.
+
+## 25. The pump's cycle stops when it cannot pump (2026-12-13)
+
+Reported: the pump's progress bar runs even when no steam is provided.
+
+**The diagnosis.** `tick_pump` advanced its saved cycle counter every tick
+unconditionally, while both the screen's cycle bar and the status line read
+`ticks % 80` from it — so a pump with an empty steam tank (or no water below, or
+a full cache with nowhere to drain) still showed its bar travelling. GT's
+progress follows work done, not world time.
+
+**The fix.** The counter advances only on ticks where the pump is ready — water
+below, steam at its threshold, room in the cache — and resumes from where it
+stood otherwise; the pump event fires on the accumulated cycle as before.
+
+Verified in game (headed session, world "Gtceu Test"):
+
+- **Zero steam, frozen.** A test pump placed over placed water at 16,69,2 with
+  `steam=0/16000`: two sneak-click reads six seconds (120 ticks) apart return
+  identical lines — `water=0/16000 steam=0/16000 cycle=0/80 pumped=0`. Before
+  the fix the second read would have shown the counter 120 ticks on.
+- **Not-ready mid-cycle, frozen.** The rig pump at 9,69,-1 stood at
+  `cycle=71/80` with a full cache (15801/16000) and a full boiler behind a full
+  pipe — no drain anywhere — across reads minutes apart.
+- **The ready path is untouched**: the increment-on-ready-tick is the same code
+  that pumped the world → pump → pipe → boiler leg in §21 when steam flowed; a
+  live re-demo was not run because firing the boiler would first push steam into
+  the water pipe sitting on its top face (the placement hazard of §24's
+  predecessor question), corrupting the leg before any drain could free the
+  cache. The gate itself is one conjunct — steam is one of its terms, and the
+  zero-steam read above exercises exactly the reported case.
+
+`cargo test` 58/58; `cargo sunrise-mod check` exit 0.
+
+Session notes: placing a pump over water needs a solid neighbour first (a cobble
+chained from shore), `place` refuses a cell holding a block, and a stray test
+pump one block away silently blocked two faces — `looking-at` before each aim
+saves a round trip.
