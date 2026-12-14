@@ -628,6 +628,16 @@ impl FeatureType for OreVeinFeature {
 /// Register the two veins and attach them to the overworld biomes' ore step:
 /// GTM's hook runs at the tail of `applyBiomeDecoration`, and `underground_ores`
 /// is the step this engine decorates ores in.
+///
+/// The second modifier takes the engine's vanilla-style copper and iron
+/// scatter out of the same biomes: GTM places its ores in veins only, and the
+/// scatter lives in the biomes' feature descriptions (56 of the 67 prepared
+/// biomes list `minecraft:ore_iron_*`, 55 list `minecraft:ore_copper`; one
+/// more lists `ore_copper_large`). Removing every step's copy is what the
+/// engine's own `remove_features` does with no `steps` key, so ores left in
+/// the world come from veins alone. The material-rule half of the scatter
+/// (the `ore_vein` sequences) is cut by the world's `gtceu-vein-only-ores`
+/// datapack; between the two, no vanilla copper or iron places itself.
 pub fn register(r: &mut dyn Registrar) {
     let copper_substrate = r.tag_key(COPPER.substrate_tag);
     let cassiterite_substrate = r.tag_key(CASSITERITE.substrate_tag);
@@ -659,6 +669,23 @@ pub fn register(r: &mut dyn Registrar) {
     };
     r.declare_biome_modifier("ore_veins", modifier)
         .expect("the ore-vein biome modifier is well-formed by construction");
+    // No `steps`: the serializer leaves the key out and the engine reads that
+    // as every step, which is where each biome happens to list the scatter.
+    let scatter_off = mod_api::BiomeModifier {
+        biomes: vec!["#minecraft:is_overworld".to_string()],
+        operation: mod_api::BiomeModifierOperation::RemoveFeatures {
+            features: vec![
+                "minecraft:ore_copper".to_string(),
+                "minecraft:ore_copper_large".to_string(),
+                "minecraft:ore_iron_upper".to_string(),
+                "minecraft:ore_iron_middle".to_string(),
+                "minecraft:ore_iron_small".to_string(),
+            ],
+            steps: vec![],
+        },
+    };
+    r.declare_biome_modifier("vanilla_ore_scatter_off", scatter_off)
+        .expect("the scatter-off biome modifier is well-formed by construction");
 }
 
 // ---------------------------------------------------------------------------

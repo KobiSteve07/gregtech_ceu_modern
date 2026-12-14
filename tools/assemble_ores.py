@@ -144,7 +144,10 @@ TAG_SUBTREES = {
 
 def ore_model(block_id: str, substrate: str) -> dict:
     """GT's composite ore model flattened to its substrate cube and layers —
-    the base increment's iron_ore model, per substrate."""
+    the base increment's iron_ore model, per substrate. Each mask layer
+    protrudes past the substrate on **every** side (0.01 and 0.02, the machine
+    overlays' own protruding-cube rule), so all six faces draw the composite;
+    an asymmetric span would leave the far three faces plain substrate."""
     faces = ("down", "up", "north", "south", "west", "east")
     base = "minecraft:block/deepslate" if substrate == "deepslate" \
         else "minecraft:block/stone"
@@ -158,7 +161,7 @@ def ore_model(block_id: str, substrate: str) -> dict:
         depth = -0.01 * index
         layers.append({
             "from": [depth, depth, depth],
-            "to": [16 + depth, 16 + depth, 16 + depth],
+            "to": [16 - depth, 16 - depth, 16 - depth],
             "faces": {face: {"texture": f"#{texture}", "cullface": face}
                       for face in faces},
         })

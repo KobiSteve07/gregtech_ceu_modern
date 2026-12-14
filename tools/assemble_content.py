@@ -279,7 +279,7 @@ def ore_block():
         layers.append(
             {
                 "from": [depth, depth, depth],
-                "to": [16 + depth, 16 + depth, 16 + depth],
+                "to": [16 - depth, 16 - depth, 16 - depth],
                 "faces": {face: {"texture": f"#{texture}", "cullface": face} for face in faces},
             }
         )

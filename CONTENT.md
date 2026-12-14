@@ -433,6 +433,23 @@ survival-obtainable — the gate every earlier increment's recipe tree stopped a
   the loader treats a plain tag member as *required*, so the tin subtag carries only
   the GT block — the engine has no `minecraft:tin_ore`, and an unresolvable member
   failed the whole subtag and cascaded into `c:ores` itself.
+- **Symmetric model protrusion** — the composite's two mask layers span
+  `[-0.01, 16.01]` and `[-0.02, 16.02]` about the `[0, 16]` substrate cube, so the
+  ore texture covers *every* face. The first cut was asymmetric (`-0.01..15.99`,
+  `-0.02..15.98`) and left the +X/+Y/+Z faces bare substrate; both writers
+  (`tools/assemble_ores.py`, `tools/assemble_content.py`) and all seven block
+  models were regenerated, and the faces verified in game from a side and a top
+  view (VALIDATION §30).
+- **Vein-only worldgen** — GTM places its ores in veins, so the engine's vanilla-
+  style copper and iron scatter comes out. It lives in two places, and both are
+  cut: the material-rule sequences (the world's `gtceu-vein-only-ores` datapack
+  overrides `overworld`, `overworld_caves` and `overworld_floating_islands`) and
+  the biomes' feature descriptions (a second declared biome modifier removes the
+  five `ore_copper*`/`ore_iron_*` placed features from every step of
+  `#minecraft:is_overworld`). Fresh-chunk scans read zero for all five vanilla
+  copper/iron forms while the GTM veins place freely; coal, gold and diamond
+  scatter — outside this slice's veins — are untouched. Other saves need the same
+  datapack folder copied in; already-generated chunks keep whatever they placed.
 
 ## What is not there
 

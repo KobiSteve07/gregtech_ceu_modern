@@ -1227,3 +1227,54 @@ stands rather than trust the old coordinates. Two smaller operational lessons
 joined notes.md: `sunrise-ctl`'s `tp` surfaces you to terrain (use the raw
 `/tp @s` command for exact coordinates), and `blocks`/`block` take space-separated
 coordinates, not one string.
+
+## 30. Vein-only worldgen in fresh chunks; the ore models' bare faces closed (2026-12-14)
+
+Two defects closed together. The ore models' composite mask layers had been cut
+asymmetrically (`-0.01..15.99`, `-0.02..15.98`), leaving the +X/+Y/+Z faces bare
+substrate; both writers now span `[-0.01, 16.01]` / `[-0.02, 16.02]` about the
+substrate cube and all seven block models were regenerated (programmatic check:
+zero asymmetric spans left). In game, `gtceu:deepslate_iron_ore` placed at
+(61446, 91, 61446) shows the composite on the east and south faces from a side
+view and on the top face from above — the three formerly bare faces included
+(`/tmp/opencode/model-side.png`, `/tmp/opencode/model-top.png`; night light and
+snow mute the hues, the structure is the check).
+
+The worldgen ask — ores only in GTM veins — took a mechanism hunt first. The
+engine's copper/iron scatter lives in **two** places: the material-rule
+sequences (`minecraft:overworld`, `…_caves`, `…_floating_islands` reference the
+`ore_vein` rules) and, dominantly, the biomes' feature descriptions (56 of 67
+biomes list `minecraft:ore_iron_*`, 55 `minecraft:ore_copper`). A world
+datapack overriding the three rule files removes only the second-order half:
+offline, via the in-tree `world_probe chunk_dump` harness with
+`SUNRISE_DATAPACKS`, the granite/tuff filler halos vanished while copper and
+iron counts stayed put — and live, fresh chunks still carried thousands of
+vanilla ores after a full restart. What closes it is a second declared biome
+modifier, `RemoveFeatures` over the five placed-feature ids with no `steps` key
+(the engine reads that as every step), over `#minecraft:is_overworld`; it rides
+the same declaration channel the veins' `AddFeatures` proved live.
+
+Verification scan, chunk-fresh terrain at (61440, −20, 61440) — region files
+`r.120.*` written by this session, so nothing pre-dates the change:
+
+| block | count (radius 64) |
+| --- | --- |
+| `minecraft:copper_ore` / `iron_ore` / `deepslate_iron_ore` | **0 / 0 / 0** |
+| `minecraft:deepslate_copper_ore` / `raw_copper_block` / `raw_iron_block` | **0 / 0 / 0** |
+| `gtceu:deepslate_copper_ore` | 3702 |
+| `gtceu:tin_ore` / `cassiterite_ore` | 611 / 436 |
+| controls: `coal_ore` / `gold_ore` / `diamond_ore` | 3370 / 273 / 30 (untouched, by design) |
+
+The earlier "the override failed" readings at (10000), (20000) and (40000) were
+stale chunks generated before the datapack existed — their region files predate
+it or were rewritten by this session's visits; already-generated terrain keeps
+whatever it placed, exactly as the veins themselves only reach new chunks. The
+same applies to the other two saves: the `gtceu-vein-only-ores` datapack folder
+must be copied into each world's `datapacks/` for its new chunks too.
+
+Gates at this increment: `cargo fmt --check` clean, `cargo clippy --all-targets
+-- -D warnings` 0 warnings, `cargo test` **72 passed**, `cargo sunrise-mod
+check` and `build` clean; the built smod (sha `c3b5b5f3…`) installed through
+`game/sunrise-native-mods/` produced a fresh version dir
+(`native-814d486-6c6371e1f8a5`) and a clean boot (the lone log error is the
+narrator's missing `libflite`, present in every boot).

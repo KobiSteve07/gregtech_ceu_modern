@@ -658,6 +658,51 @@ level derivation (below).
    itself is carried in `assets/` and `data/`, and the retired bundle's evidence stays in
    `ports/_shared/evidence/gtceu/e2e*.log` and `VALIDATION.md`).
 
+## Vein-only worldgen: what actually places the scatter (2026-12-14)
+
+The ask was "ores only spawn in GTM veins". This engine places copper and iron
+through **two** mechanisms, and a material-rule override only answers to one:
+
+1. **Biome feature descriptions** — the dominant half. 56 of the 67 prepared
+   biomes list `minecraft:ore_iron_upper/middle/small` among their features (55
+   list `minecraft:ore_copper`, one lists `ore_copper_large`); those placed
+   features (the `minecraft:ore_*` disk types in `features.json`) place the stone
+   *and* deepslate ores. No rule override touches them.
+2. **Material rules** — `rules.json`'s `minecraft:overworld`, `minecraft:
+   overworld_caves` and `minecraft:overworld_floating_islands` sequences each
+   reference `minecraft:overworld/{copper,iron}_ore_vein` (`minecraft:ore_vein`
+   type, with granite/tuff filler halos). Overriding those three files removes
+   this half only — visible offline as the halos vanishing while the ore counts
+   stayed put.
+
+The world datapack (`saves/<world>/datapacks/gtceu-vein-only-ores/`) carries the
+three rule overrides; what actually kills the scatter is the second biome
+modifier in `src/worldgen.rs`: `RemoveFeatures` over the five placed-feature ids
+with **no `steps`** — the serializer leaves the key out and the engine reads a
+missing key as every step (`mod_content_biomes.rs`'s `(0..STEPS.len())`). Both
+modifiers ride the same declaration channel as the veins' `AddFeatures`, which
+the veins themselves proved live.
+
+Lessons from the hunt, for whoever reaches for a datapack next:
+
+- The packer's namespace fence refuses a mod's `data/minecraft/worldgen/**`
+  outright ("declared shared resource paths" don't cover it), so vanilla-side
+  worldgen edits can only live in a world datapack.
+- `/reload` rebuilds tables but **not** the streaming terrain: only new chunks —
+  after a full restart — ever show generator changes. Chunks generated before a
+  change keep their old contents forever; several "the override failed" readings
+  were stale chunks from earlier sessions (region-file mtimes tell them apart).
+- `find-block`'s radius is a sphere around the player: stand at y −20 or the
+  deepslate zones fall outside it entirely.
+- The offline proof harness is in-tree: `cargo build -p sunrise-world --example
+  world_probe`, then `world_probe chunk_dump <resources> <seed> overworld
+  <x0,z0,x1,z1>` (chunk coordinates) with `SUNRISE_DATAPACKS=<world datapacks
+  folder>`. Its dump lines carry numeric state ids — map them through
+  `facts.json`'s `states[i][0]`, not the names.
+- A running engine's version dir is rebuilt when the installed smod differs;
+  source edits alone silently reuse the stale install. The ctl path changes with
+  the version dir (`native-814d486-<hash>`).
+
 ## Verification
 
 Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices,rust-port
