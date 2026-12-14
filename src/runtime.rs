@@ -78,7 +78,11 @@ pub const MACERATOR_CAPACITY: i32 = 2_048;
 pub const MACERATOR_EUT: i32 = 2;
 /// ... its duration, in ticks.
 pub const MACERATOR_DURATION: u32 = 400;
-/// ... and its guaranteed output: one ore block gives two crushed ore.
+/// ... and its default output count: one ore block gives two crushed ores.
+/// `OreRecipeHandler`'s formula is `oreMultiplier * 2 * oreTypeMultiplier`
+/// and no ore this slice carries is a `doubleDrops` type, so only the
+/// material's multiplier moves it — cassiterite's `ore(2, 1)` quadruples
+/// through [`MACERATOR_ORES`], where the default stays two.
 pub const MACERATOR_CRUSHED: u32 = 2;
 
 /// The LV mixer's energy buffer: the same `V[tier] * 64` as the macerator's.
@@ -483,56 +487,270 @@ macro_rules! simple_recipe {
 /// recipe can never be listed without being runnable, or run without being
 /// listed.
 pub const SIMPLE_STEAM_RECIPES: &[(&str, &str, SimpleSteamRecipe)] = &[
-        // -- the extractor: GTM's flower-to-dye recipes, all at the type's
-        // 400-tick, 2-EU default, doubled to 800 ticks and 2 mB a tick -----
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:poppy", simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:blue_orchid", simple_recipe!("minecraft:light_blue_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:allium", simple_recipe!("minecraft:magenta_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:azure_bluet", simple_recipe!("minecraft:light_gray_dye", 1, 1, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:red_tulip", simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:orange_tulip", simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:white_tulip", simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:pink_tulip", simple_recipe!("minecraft:pink_dye", 1, 1, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:oxeye_daisy", simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:dandelion", simple_recipe!("minecraft:yellow_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:cornflower", simple_recipe!("minecraft:blue_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:lily_of_the_valley", simple_recipe!("minecraft:white_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:wither_rose", simple_recipe!("minecraft:black_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:sunflower", simple_recipe!("minecraft:yellow_dye", 1, 3, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:lilac", simple_recipe!("minecraft:magenta_dye", 1, 3, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:rose_bush", simple_recipe!("minecraft:red_dye", 1, 3, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:peony", simple_recipe!("minecraft:pink_dye", 1, 3, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:beetroot", simple_recipe!("minecraft:red_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:torchflower", simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:pitcher_plant", simple_recipe!("minecraft:cyan_dye", 1, 3, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:pink_petals", simple_recipe!("minecraft:pink_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:sea_pickle", simple_recipe!("minecraft:lime_dye", 1, 2, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:bone_meal", simple_recipe!("minecraft:white_dye", 1, 1, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:lapis_lazuli", simple_recipe!("minecraft:blue_dye", 1, 1, 800, 2)),
-    (SIMPLE_STEAM_EXTRACTOR, "minecraft:ink_sac", simple_recipe!("minecraft:black_dye", 1, 1, 800, 2)),
-        // -- the compressor: GTM's vanilla compressing recipes, 300 ticks at
-        // 2 EU a tick (the snowball one 200), doubled to 600 and 400 -------
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:sand", simple_recipe!("minecraft:sandstone", 4, 1, 600, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:red_sand", simple_recipe!("minecraft:red_sandstone", 4, 1, 600, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:brick", simple_recipe!("minecraft:bricks", 4, 1, 600, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:nether_brick", simple_recipe!("minecraft:nether_bricks", 4, 1, 600, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:snow_block", simple_recipe!("minecraft:ice", 1, 1, 600, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:clay_ball", simple_recipe!("minecraft:clay", 4, 1, 600, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:snowball", simple_recipe!("minecraft:snow_block", 4, 1, 400, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:glowstone_dust", simple_recipe!("minecraft:glowstone", 4, 1, 600, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:ice", simple_recipe!("minecraft:packed_ice", 9, 1, 600, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:packed_ice", simple_recipe!("minecraft:blue_ice", 9, 1, 600, 2)),
-    (SIMPLE_STEAM_COMPRESSOR, "minecraft:pointed_dripstone", simple_recipe!("minecraft:dripstone_block", 4, 1, 600, 2)),
-        // -- the forge hammer: GTM's two vanilla entries, doubled -----------
-    (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:dripstone_block", simple_recipe!("minecraft:pointed_dripstone", 1, 4, 600, 2)),
-    (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:hay_block", simple_recipe!("minecraft:wheat", 1, 9, 400, 2)),
-        // -- the forge hammer's plates: MaterialRecipeHandler's
-        // hammer_<mat>_to_plate, 3 ingots into 2 plates at EUt 16 and the
-        // material's mass in ticks, doubled ------------------------------
-    (SIMPLE_STEAM_FORGE_HAMMER, "gtceu:iron_ingot", simple_recipe!("gtceu:iron_plate", 3, 2, 112, 16)),
-    (SIMPLE_STEAM_FORGE_HAMMER, "gtceu:bronze_ingot", simple_recipe!("gtceu:bronze_plate", 3, 2, 152, 16)),
-        // The furnace's and the rock crusher's tables are empty, as the docs
-        // above say; their inputs match nothing.
+    // -- the extractor: GTM's flower-to-dye recipes, all at the type's
+    // 400-tick, 2-EU default, doubled to 800 ticks and 2 mB a tick -----
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:poppy",
+        simple_recipe!("minecraft:red_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:blue_orchid",
+        simple_recipe!("minecraft:light_blue_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:allium",
+        simple_recipe!("minecraft:magenta_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:azure_bluet",
+        simple_recipe!("minecraft:light_gray_dye", 1, 1, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:red_tulip",
+        simple_recipe!("minecraft:red_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:orange_tulip",
+        simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:white_tulip",
+        simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:pink_tulip",
+        simple_recipe!("minecraft:pink_dye", 1, 1, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:oxeye_daisy",
+        simple_recipe!("minecraft:light_gray_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:dandelion",
+        simple_recipe!("minecraft:yellow_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:cornflower",
+        simple_recipe!("minecraft:blue_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:lily_of_the_valley",
+        simple_recipe!("minecraft:white_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:wither_rose",
+        simple_recipe!("minecraft:black_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:sunflower",
+        simple_recipe!("minecraft:yellow_dye", 1, 3, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:lilac",
+        simple_recipe!("minecraft:magenta_dye", 1, 3, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:rose_bush",
+        simple_recipe!("minecraft:red_dye", 1, 3, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:peony",
+        simple_recipe!("minecraft:pink_dye", 1, 3, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:beetroot",
+        simple_recipe!("minecraft:red_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:torchflower",
+        simple_recipe!("minecraft:orange_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:pitcher_plant",
+        simple_recipe!("minecraft:cyan_dye", 1, 3, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:pink_petals",
+        simple_recipe!("minecraft:pink_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:sea_pickle",
+        simple_recipe!("minecraft:lime_dye", 1, 2, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:bone_meal",
+        simple_recipe!("minecraft:white_dye", 1, 1, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:lapis_lazuli",
+        simple_recipe!("minecraft:blue_dye", 1, 1, 800, 2),
+    ),
+    (
+        SIMPLE_STEAM_EXTRACTOR,
+        "minecraft:ink_sac",
+        simple_recipe!("minecraft:black_dye", 1, 1, 800, 2),
+    ),
+    // -- the compressor: GTM's vanilla compressing recipes, 300 ticks at
+    // 2 EU a tick (the snowball one 200), doubled to 600 and 400 -------
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:sand",
+        simple_recipe!("minecraft:sandstone", 4, 1, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:red_sand",
+        simple_recipe!("minecraft:red_sandstone", 4, 1, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:brick",
+        simple_recipe!("minecraft:bricks", 4, 1, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:nether_brick",
+        simple_recipe!("minecraft:nether_bricks", 4, 1, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:snow_block",
+        simple_recipe!("minecraft:ice", 1, 1, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:clay_ball",
+        simple_recipe!("minecraft:clay", 4, 1, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:snowball",
+        simple_recipe!("minecraft:snow_block", 4, 1, 400, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:glowstone_dust",
+        simple_recipe!("minecraft:glowstone", 4, 1, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:ice",
+        simple_recipe!("minecraft:packed_ice", 9, 1, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:packed_ice",
+        simple_recipe!("minecraft:blue_ice", 9, 1, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_COMPRESSOR,
+        "minecraft:pointed_dripstone",
+        simple_recipe!("minecraft:dripstone_block", 4, 1, 600, 2),
+    ),
+    // -- the forge hammer: GTM's two vanilla entries, doubled -----------
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "minecraft:dripstone_block",
+        simple_recipe!("minecraft:pointed_dripstone", 1, 4, 600, 2),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "minecraft:hay_block",
+        simple_recipe!("minecraft:wheat", 1, 9, 400, 2),
+    ),
+    // -- the forge hammer's ores: OreRecipeHandler's
+    // hammer_<mat>_ore_to_crushed_ore, 10 ticks at EUt 16 with the
+    // material's oreMultiplier outputs, doubled -------------------------
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "gtceu:iron_ore",
+        simple_recipe!("gtceu:crushed_iron_ore", 1, 1, 20, 16),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "gtceu:deepslate_iron_ore",
+        simple_recipe!("gtceu:crushed_iron_ore", 1, 1, 20, 16),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "minecraft:iron_ore",
+        simple_recipe!("gtceu:crushed_iron_ore", 1, 1, 20, 16),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "gtceu:deepslate_copper_ore",
+        simple_recipe!("gtceu:crushed_copper_ore", 1, 1, 20, 16),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "minecraft:copper_ore",
+        simple_recipe!("gtceu:crushed_copper_ore", 1, 1, 20, 16),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "minecraft:deepslate_copper_ore",
+        simple_recipe!("gtceu:crushed_copper_ore", 1, 1, 20, 16),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "gtceu:deepslate_chalcopyrite_ore",
+        simple_recipe!("gtceu:crushed_chalcopyrite_ore", 1, 1, 20, 16),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "gtceu:deepslate_pyrite_ore",
+        simple_recipe!("gtceu:crushed_pyrite_ore", 1, 1, 20, 16),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "gtceu:tin_ore",
+        simple_recipe!("gtceu:crushed_tin_ore", 1, 1, 20, 16),
+    ),
+    // `ore(2, 1)`: cassiterite's hammer output is two crushed ores.
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "gtceu:cassiterite_ore",
+        simple_recipe!("gtceu:crushed_cassiterite_ore", 1, 2, 20, 16),
+    ),
+    // -- the forge hammer's plates: MaterialRecipeHandler's
+    // hammer_<mat>_to_plate, 3 ingots into 2 plates at EUt 16 and the
+    // material's mass in ticks, doubled ------------------------------
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "gtceu:iron_ingot",
+        simple_recipe!("gtceu:iron_plate", 3, 2, 112, 16),
+    ),
+    (
+        SIMPLE_STEAM_FORGE_HAMMER,
+        "gtceu:bronze_ingot",
+        simple_recipe!("gtceu:bronze_plate", 3, 2, 152, 16),
+    ),
+    // The furnace's and the rock crusher's tables are empty, as the docs
+    // above say; their inputs match nothing.
 ];
 
 /// The simple steam machines' lookup: the machine's and input's entry, or
@@ -546,13 +764,62 @@ pub fn simple_steam_recipe(machine: &str, input: &str) -> Option<SimpleSteamReci
         .map(|(_, _, recipe)| *recipe)
 }
 
-
-/// The one ore this slice carries, as the block the jar registers.
+/// The one ore this slice carried before the vein increment, as the block the
+/// jar registers.
 pub const IRON_ORE: &str = "gtceu:iron_ore";
 /// The vanilla block of the same ore: `c:ores/iron` holds both upstream.
 pub const VANILLA_IRON_ORE: &str = "minecraft:iron_ore";
 /// `TagPrefix.crushed.idPattern("crushed_%s_ore")` for iron.
 pub const CRUSHED_IRON_ORE: &str = "gtceu:crushed_iron_ore";
+
+/// The macerator's ore table: `OreRecipeHandler.processOre`'s
+/// `macerate_<prefix><mat>_ore_to_crushed_ore`, EUt 2 over 400 ticks, output
+/// count `oreMultiplier * 2 * oreTypeMultiplier`. None of the slice's ores is
+/// a `doubleDrops` type, so the multiplier rides on the material alone:
+/// cassiterite's `ore(2, 1)` quadruples where every other ore doubles. Each
+/// entry is (input ore id, crushed output id, output count). The engine's own
+/// worldgen raises vanilla copper and iron ores, and `c:ores/iron` holds the
+/// GT and vanilla iron blocks side by side upstream, so their mappings ride
+/// here the way [`VANILLA_IRON_ORE`] always has; the engine registers no tin
+/// ore, so none maps.
+pub const MACERATOR_ORES: &[(&str, &str, u32)] = &[
+    (IRON_ORE, CRUSHED_IRON_ORE, MACERATOR_CRUSHED),
+    (VANILLA_IRON_ORE, CRUSHED_IRON_ORE, MACERATOR_CRUSHED),
+    (
+        "gtceu:deepslate_iron_ore",
+        CRUSHED_IRON_ORE,
+        MACERATOR_CRUSHED,
+    ),
+    (
+        "gtceu:deepslate_copper_ore",
+        "gtceu:crushed_copper_ore",
+        MACERATOR_CRUSHED,
+    ),
+    (
+        "minecraft:copper_ore",
+        "gtceu:crushed_copper_ore",
+        MACERATOR_CRUSHED,
+    ),
+    (
+        "minecraft:deepslate_copper_ore",
+        "gtceu:crushed_copper_ore",
+        MACERATOR_CRUSHED,
+    ),
+    (
+        "gtceu:deepslate_chalcopyrite_ore",
+        "gtceu:crushed_chalcopyrite_ore",
+        MACERATOR_CRUSHED,
+    ),
+    (
+        "gtceu:deepslate_pyrite_ore",
+        "gtceu:crushed_pyrite_ore",
+        MACERATOR_CRUSHED,
+    ),
+    ("gtceu:tin_ore", "gtceu:crushed_tin_ore", MACERATOR_CRUSHED),
+    // `ore(2, 1)`: cassiterite carries two ingots' worth of tin, so its ore
+    // crushes to four.
+    ("gtceu:cassiterite_ore", "gtceu:crushed_cassiterite_ore", 4),
+];
 
 /// What one [`Boiler::tick`] did.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -1043,22 +1310,22 @@ pub fn steam_per_step(temperature: u32) -> i32 {
         / 2.0) as i32
 }
 
-/// The macerator's output for an input item id, from the recipe table this
-/// slice carries: the iron ore family, and nothing else. GTM 7.0.2 gives the
-/// macerator no metal-dust recipe at all — the dusts it makes are stone,
-/// quartz sand, cocoa and wood dusts (`VanillaStandardRecipes`), none of
-/// which the slice carries as items, and a metal dust is born from a mortar's
-/// grind, the mixer, or the crushing line rather than from smashing an ingot
-/// (pre-7.x GTCE's behaviour). Within the slice the ore family is therefore
-/// all this machine does; the crushed ore itself ends here too, its GTM
-/// continuation (impure dusts, washing, the EBF) needing items the slice
-/// does not declare.
+/// The macerator's output for an input item id — the crushed ore's id and
+/// this recipe's output count — from [`MACERATOR_ORES`], the table this slice
+/// carries. GTM 7.0.2 gives the macerator no metal-dust recipe at all — the
+/// dusts it makes are stone, quartz sand, cocoa and wood dusts
+/// (`VanillaStandardRecipes`), none of which the slice carries as items, and
+/// a metal dust is born from a mortar's grind, the mixer, or the crushing line
+/// rather than from smashing an ingot (pre-7.x GTCE's behaviour). Within the
+/// slice the ore family is therefore all this machine does; the crushed ore
+/// itself ends here too, its GTM continuation (impure dusts, washing, the EBF)
+/// needing items the slice does not declare.
 #[must_use]
-pub fn macerator_output(input: &str) -> Option<&'static str> {
-    match input {
-        IRON_ORE | VANILLA_IRON_ORE => Some(CRUSHED_IRON_ORE),
-        _ => None,
-    }
+pub fn macerator_output(input: &str) -> Option<(&'static str, u32)> {
+    MACERATOR_ORES
+        .iter()
+        .find(|(ore, _, _)| *ore == input)
+        .map(|(_, output, count)| (*output, *count))
 }
 
 /// The mixer's output for a pair of dust counts, from the recipe table this
@@ -1540,12 +1807,54 @@ mod tests {
     }
 
     #[test]
-    fn the_recipe_table_holds_the_iron_ore_family_only() {
-        assert_eq!(macerator_output(IRON_ORE), Some(CRUSHED_IRON_ORE));
-        assert_eq!(macerator_output(VANILLA_IRON_ORE), Some(CRUSHED_IRON_ORE));
+    fn the_recipe_table_holds_the_ore_family_with_its_own_counts() {
+        // The default is two crushed ores per ore, `oreMultiplier * 2` with
+        // every non-cassiterite material at 1.
+        assert_eq!(macerator_output(IRON_ORE), Some((CRUSHED_IRON_ORE, 2)));
+        assert_eq!(
+            macerator_output(VANILLA_IRON_ORE),
+            Some((CRUSHED_IRON_ORE, 2))
+        );
+        assert_eq!(
+            macerator_output("gtceu:deepslate_iron_ore"),
+            Some((CRUSHED_IRON_ORE, 2))
+        );
+        assert_eq!(
+            macerator_output("gtceu:deepslate_copper_ore"),
+            Some(("gtceu:crushed_copper_ore", 2))
+        );
+        // The engine's own worldgen raises vanilla copper and iron; both ride.
+        assert_eq!(
+            macerator_output("minecraft:copper_ore"),
+            Some(("gtceu:crushed_copper_ore", 2))
+        );
+        assert_eq!(
+            macerator_output("minecraft:deepslate_copper_ore"),
+            Some(("gtceu:crushed_copper_ore", 2))
+        );
+        assert_eq!(
+            macerator_output("gtceu:deepslate_chalcopyrite_ore"),
+            Some(("gtceu:crushed_chalcopyrite_ore", 2))
+        );
+        assert_eq!(
+            macerator_output("gtceu:deepslate_pyrite_ore"),
+            Some(("gtceu:crushed_pyrite_ore", 2))
+        );
+        assert_eq!(
+            macerator_output("gtceu:tin_ore"),
+            Some(("gtceu:crushed_tin_ore", 2))
+        );
+        // `ore(2, 1)`: cassiterite's ore carries two ingots' worth, four crushed.
+        assert_eq!(
+            macerator_output("gtceu:cassiterite_ore"),
+            Some(("gtceu:crushed_cassiterite_ore", 4))
+        );
+        // Nothing else crushes: no other metal, no crushed form itself.
         assert_eq!(macerator_output("minecraft:gold_ore"), None);
         assert_eq!(macerator_output("minecraft:diamond_block"), None);
         assert_eq!(macerator_output("gtceu:crushed_iron_ore"), None);
+        // The engine registers no tin ore, so none maps.
+        assert_eq!(macerator_output("minecraft:tin_ore"), None);
     }
 
     #[test]
@@ -1826,9 +2135,8 @@ mod tests {
 
     #[test]
     fn the_simple_steam_tables_carry_gtm_s_own_entries() {
-        let poppy =
-            simple_steam_recipe(SIMPLE_STEAM_EXTRACTOR, "minecraft:poppy")
-                .expect("GTM's extractor dye recipe");
+        let poppy = simple_steam_recipe(SIMPLE_STEAM_EXTRACTOR, "minecraft:poppy")
+            .expect("GTM's extractor dye recipe");
         assert_eq!(poppy.output, "minecraft:red_dye");
         assert_eq!((poppy.input_count, poppy.output_count), (1, 2));
         assert_eq!(
@@ -1836,17 +2144,15 @@ mod tests {
             (800, 2),
             "the type's 400-tick, 2-EU default, doubled"
         );
-        let sand =
-            simple_steam_recipe(SIMPLE_STEAM_COMPRESSOR, "minecraft:sand")
-                .expect("GTM's compressor recipe");
+        let sand = simple_steam_recipe(SIMPLE_STEAM_COMPRESSOR, "minecraft:sand")
+            .expect("GTM's compressor recipe");
         assert_eq!(
             (sand.input_count, sand.output_count, sand.duration),
             (4, 1, 600),
             "4 sand into sandstone at the doubled 300 ticks"
         );
-        let hay =
-            simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "minecraft:hay_block")
-                .expect("GTM's forge hammer recipe");
+        let hay = simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "minecraft:hay_block")
+            .expect("GTM's forge hammer recipe");
         assert_eq!(
             (hay.output, hay.output_count, hay.duration),
             ("minecraft:wheat", 9, 400),
@@ -1886,9 +2192,8 @@ mod tests {
             (112, 16),
             "iron's mass (26 + 30 = 56 ticks) at EUt 16, doubled for low pressure"
         );
-        let bronze =
-            simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "gtceu:bronze_ingot")
-                .expect("GTM's hammer_bronze_to_plate");
+        let bronze = simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "gtceu:bronze_ingot")
+            .expect("GTM's hammer_bronze_to_plate");
         assert_eq!(bronze.output, "gtceu:bronze_plate");
         assert_eq!((bronze.input_count, bronze.output_count), (3, 2));
         assert_eq!(
@@ -1908,16 +2213,62 @@ mod tests {
             "the furnace's table is empty"
         );
         // And the hammering leaves the vanilla entries untouched:
-        let dripstone =
-            simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "minecraft:dripstone_block")
-                .expect("GTM's dripstone entry");
-        assert_eq!((dripstone.output, dripstone.duration), ("minecraft:pointed_dripstone", 600));
+        let dripstone = simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "minecraft:dripstone_block")
+            .expect("GTM's dripstone entry");
+        assert_eq!(
+            (dripstone.output, dripstone.duration),
+            ("minecraft:pointed_dripstone", 600)
+        );
+    }
+
+    #[test]
+    fn the_forge_hammer_crushes_the_ore_family() {
+        // `hammer_<mat>_ore_to_crushed_ore`: 10 ticks at EUt 16, doubled to
+        // 20, one ore in, `oreMultiplier` crushed ores out.
+        for (input, output) in [
+            ("gtceu:iron_ore", "gtceu:crushed_iron_ore"),
+            ("gtceu:deepslate_iron_ore", "gtceu:crushed_iron_ore"),
+            ("minecraft:iron_ore", "gtceu:crushed_iron_ore"),
+            ("gtceu:deepslate_copper_ore", "gtceu:crushed_copper_ore"),
+            ("minecraft:copper_ore", "gtceu:crushed_copper_ore"),
+            ("minecraft:deepslate_copper_ore", "gtceu:crushed_copper_ore"),
+            (
+                "gtceu:deepslate_chalcopyrite_ore",
+                "gtceu:crushed_chalcopyrite_ore",
+            ),
+            ("gtceu:deepslate_pyrite_ore", "gtceu:crushed_pyrite_ore"),
+            ("gtceu:tin_ore", "gtceu:crushed_tin_ore"),
+        ] {
+            let recipe = simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, input)
+                .unwrap_or_else(|| panic!("GTM's {input} hammer entry"));
+            assert_eq!(recipe.output, output);
+            assert_eq!(
+                (recipe.input_count, recipe.output_count),
+                (1, 1),
+                "{input}: one ore, one crushed ore"
+            );
+            assert_eq!(
+                (recipe.duration, recipe.mb_per_tick),
+                (20, 16),
+                "{input}: 10 ticks at EUt 16, doubled"
+            );
+        }
+        // `ore(2, 1)`: cassiterite's hammer output is two crushed ores.
+        let cass = simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "gtceu:cassiterite_ore")
+            .expect("GTM's cassiterite hammer entry");
+        assert_eq!(cass.output, "gtceu:crushed_cassiterite_ore");
+        assert_eq!((cass.input_count, cass.output_count), (1, 2));
+        // The ores answer to no other machine's table.
+        assert_eq!(
+            simple_steam_recipe(SIMPLE_STEAM_COMPRESSOR, "gtceu:tin_ore"),
+            None
+        );
     }
 
     #[test]
     fn the_simple_steam_machine_burns_the_recipe_rate() {
-        let recipe = simple_steam_recipe(SIMPLE_STEAM_COMPRESSOR, "minecraft:sand")
-            .expect("a recipe");
+        let recipe =
+            simple_steam_recipe(SIMPLE_STEAM_COMPRESSOR, "minecraft:sand").expect("a recipe");
         let mut machine = SimpleSteamMachine::new();
         machine.add_steam(1_200);
         for tick in 1..600 {

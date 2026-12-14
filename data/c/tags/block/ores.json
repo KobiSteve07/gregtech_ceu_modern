@@ -1,5 +1,10 @@
 {
   "values": [
-    "#c:ores/iron"
+    "#c:ores/cassiterite",
+    "#c:ores/chalcopyrite",
+    "#c:ores/copper",
+    "#c:ores/iron",
+    "#c:ores/pyrite",
+    "#c:ores/tin"
   ]
 }

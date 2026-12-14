@@ -1,6 +1,7 @@
 {
   "values": [
     "gtceu:iron_ore",
-    "minecraft:iron_ore"
+    "minecraft:iron_ore",
+    "gtceu:deepslate_iron_ore"
   ]
 }

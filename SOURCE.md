@@ -507,7 +507,54 @@ Not carried, each behind a named gate (the full list is notes.md's): the
 motor/piston/machine-hull recipes (assembler-only), the circuit's
 board/resistor chain (circuit assembler), the rotor (its shaped recipe wants a
 ring — extruder-only), the cable (wants a tin plate the registry does not
-declare), and the first copper/tin itself (ore worldgen).
+declare), and the first copper/tin itself (ore worldgen — landed the next
+increment, below).
+
+## The ore-vein increment — `tools/assemble_ores.py` + `src/worldgen.rs`
+
+The increment that made copper and tin survival-obtainable (VALIDATION §29). GTM
+7.0.2 drives its ore worldgen from a datapack registry — 48 vein JSONs under
+`data/gtceu/gtceu/ore_vein/`, decoded by `OreVeinDefinition.DIRECT_CODEC`, placed
+by `OrePlacer` off a `ChunkGeneratorMixin` hook — and the slice ports the two
+veins whose every ore it carries. Everything below is transcribed, never invented:
+
+| Piece | Source (tag `v7.0.2-1.21.1`) | What rode along |
+|---|---|---|
+| The six ore blocks | `api/tag/TagPrefix.java:91-200` (`registerOreBlock`: stone `strength(3,3)`, deepslate `strength(4.5,3)` + deepslate sounds; neither family `doubleDrops`) | ids `<prefix><mat>_ore`, correct-tool-for-drops, self-drop; models are GT's composite ore flattened to substrate cube + the dull set's two mask layers |
+| The five crushed items | `TagPrefix.crushed`'s `crushed_<mat>_ore`; the jar ships only `models/item/material_sets/dull/crushed.json` | baked per material under `bake_mask`'s rule with GT's colours — copper `0xe77c56`/`0xe4673e`, tin `0xfafeff`/`0x4e676c` (`ElementMaterials`), chalcopyrite `0x96c185`/`0xe3af1a`, pyrite `0xfffee6`/`0xb69f4e`, cassiterite `0x89847e`/`0x3b3b35` (`FirstDegreeMaterials`) |
+| Macerator entries | `OreRecipeHandler.processOre`'s `macerate_...` builder: EUt 2, 400 ticks, output `oreMultiplier × 2 × oreTypeMultiplier` | `MACERATOR_ORES` in `src/runtime.rs`; the slice's ores are no `doubleDrops` type, so only cassiterite's `ore(2, 1)` moves the count — four, where every other ore doubles |
+| Hammer entries | same method's `hammer_...` builder: 10 ticks, EUt 16, output `oreMultiplier × oreTypeMultiplier` | `SIMPLE_STEAM_RECIPES` rows doubled to 20 ticks at 16 mB, the slice's low-pressure rule |
+| The smeltings | the same method's furnace branch: 200 ticks, `xp = round(((1+mult×0.5)×0.5−0.05)×10)/10` = 0.7, ingots `oreMultiplier × typeMult`; `processMetalSmelting(crushed)` at the hardcoded 0.5 | six `smelt_<ore>_to_ingot` (cassiterite **two** tin) + five `smelt_crushed_...`; chalcopyrite→Cu, pyrite→Fe, cassiterite→Sn via their `directSmeltResult`s; the blasting twins stay out (no EBF) |
+| The two vein specs | `ore_vein/copper.json` + `cassiterite.json` verbatim (the code-side `GTOreVeins` match the files exactly) | weights 80 each; pool totals 340 (deepslate) / 860 (stone), summed over all 48 files; cluster [40,52], y −40..10 / 10..80, the generator's threshold constants, the weighted mixes in file order, cassiterite's 0.33 rare roll |
+| The generator | `VeinedVeinGenerator.generate/placeBlock/placeOre`, `OreVeinUtil.getVeinCenter`/`computeVeinOrigin`, `OreGenerator.getEntry`, `GTUtil.getRandomItem`, `GTDensityFunctions` | `src/worldgen.rs`: the grid, the `ceil(size/2)` cube, the toggle/ridged gates, the edge roundoff, the richness clamp, the cumulative-offset pick, the substrate rule — as two native feature types on a `underground_ores` biome modifier for `#minecraft:is_overworld` |
+
+**The three deviations, each forced by the engine's surfaces** (the module's doc
+header carries the full argument):
+
+- **Noise.** GTM's densities are vanilla's per-world-seeded `Noises` fields
+  (`ORE_VEININESS` at 1.5, `ORE_VEIN_A/B` at 4.0); a native feature sees no noise
+  evaluator and mods cannot add density functions, so the toggle and ridged pair
+  are a self-contained gradient noise (Perlin's improved-noise gradient set,
+  quintic fade) seeded from the world seed with GTM's salts' roles. The field is
+  per-world like GTM's; its exact values cannot match any Minecraft run — the
+  seed streams differ — while the band structure the thresholds act on does not.
+- **Per-position streams.** GTM re-seeds `Xoroshiro(randomSeed)` per position
+  ("fully deterministic regardless of chunk order") but draws its generate-loop
+  rolls sequentially, which no chunk-footprint-scanned placement can preserve.
+  Each position here draws from its own hash-seeded stream: same distributions,
+  no chunk-order coupling.
+- **The frequency slice.** GTM picks one vein per 3×3-chunk cell per layer by
+  weight over the whole registered pool; the port gates each cell at the vein's
+  true share (80/340, 80/860) and leaves the rest barren — the cells where GTM
+  would have placed an unported ore. The ported veins keep GTM's true density in
+  a world missing the other 46.
+
+One loader lesson is recorded here because it shaped the data: the engine treats
+a plain tag member as **required**, so `c:ores/tin` carrying the nonexistent
+`minecraft:tin_ore` failed the subtag's bind and cascaded into `c:ores` itself
+(a boot warning, not a refusal). The tin subtag carries only the GT block; the
+engine's own copper and iron ores map onto the crushing table the way
+`minecraft:iron_ore` always has.
 
 ## What is not carried (and why)
 

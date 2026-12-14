@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 200,
+  "experience": 0.5,
+  "ingredient": "gtceu:crushed_copper_ore",
+  "result": {
+    "id": "gtceu:copper_ingot"
+  }
+}

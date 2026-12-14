@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 200,
+  "experience": 0.7,
+  "ingredient": "gtceu:deepslate_pyrite_ore",
+  "result": {
+    "id": "gtceu:iron_ingot"
+  }
+}

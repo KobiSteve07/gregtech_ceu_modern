@@ -79,5 +79,16 @@
   "block.gtceu.bronze_pipe_normal_fluid": "Normal Bronze Fluid Pipe",
   "block.gtceu.lp_steam_pump": "Low Pressure Steam Pump",
   "item.gtceu.iron_bolt": "Iron Bolt",
-  "item.gtceu.bronze_bolt": "Bronze Bolt"
+  "item.gtceu.bronze_bolt": "Bronze Bolt",
+  "block.gtceu.deepslate_copper_ore": "Deepslate Copper Ore",
+  "block.gtceu.deepslate_chalcopyrite_ore": "Deepslate Chalcopyrite Ore",
+  "block.gtceu.deepslate_pyrite_ore": "Deepslate Pyrite Ore",
+  "block.gtceu.deepslate_iron_ore": "Deepslate Iron Ore",
+  "block.gtceu.tin_ore": "Tin Ore",
+  "block.gtceu.cassiterite_ore": "Cassiterite Ore",
+  "item.gtceu.crushed_copper_ore": "Crushed Copper Ore",
+  "item.gtceu.crushed_chalcopyrite_ore": "Crushed Chalcopyrite Ore",
+  "item.gtceu.crushed_pyrite_ore": "Crushed Pyrite Ore",
+  "item.gtceu.crushed_tin_ore": "Crushed Tin Ore",
+  "item.gtceu.crushed_cassiterite_ore": "Crushed Cassiterite Ore"
 }

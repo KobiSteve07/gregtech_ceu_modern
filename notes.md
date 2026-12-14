@@ -111,6 +111,44 @@ stays as a fallback). Operational notes for the Sunrise side, learned the hard w
   bronze alloying chain — grind (ingot + mortar tag → dust), mix (3 copper dust + 1 tin
   dust → 4 bronze dust over 400 ticks at 8 EU/t, off turbine-transferred EU), and smelt
   (dust → ingot). See [`VALIDATION.md`](VALIDATION.md) sections 8-9.
+- **The ore-vein increment — copper and tin reach survival** (`tools/assemble_ores.py`
+  + `src/worldgen.rs`, VALIDATION §29). GTM's datapack-driven veined generator ported
+  as two native feature types for its two overworld veins whose every ore the slice
+  carries — copper (deepslate layer, y −40..10, the chalcopyrite/iron/pyrite/copper
+  mix) and cassiterite (stone layer, y 10..80, tin with a 0.33 rare cassiterite roll)
+  — each cell's lottery gated at the vein's true share of GTM's full per-layer pools
+  (80/340 deepslate, 80/860 stone, summed over all 48 upstream vein files), with the
+  ore family's content (6 blocks, 5 crushed items, 11 smeltings, the `c:ores` subtree)
+  and the crushing table's rows (macerator ×2 / cassiterite ×4 at EUt 2 over 400t;
+  hammer ×1 / ×2 at 10t/EUt 16, doubled for low pressure). Verified in fresh chunks:
+  the copper mix lands within a point or two of the file's weights over ~6,100 blocks,
+  tin:cassiterite ≈ 65:35 against the rare roll's 67:33, the substrate rules hold;
+  live machine runs gave exactly 2 and exactly 4 crushed per ore, hammer included.
+  Three forced deviations (self-contained noise for vanilla's per-world `Noises`,
+  per-position hash streams, the frequency slice) are argued in the module header and
+  SOURCE.md. The old boiler rig's spawn-area chunks no longer hold the rig — §29's
+  world note; machine tests now build a carved cell wherever they stand.
+- **Tag members are required.** The engine's tag loader treats a plain (non-`#`)
+  member as a required addition: one unresolvable id fails the whole tag and cascades
+  into every tag referencing it (`c:ores/tin` listing the engine's nonexistent
+  `minecraft:tin_ore` took down `c:ores` itself with a boot warning). List only ids
+  the engine or a loaded mod actually registers.
+- **Install freshness — the loop has three steps.** `cargo sunrise-mod build`, then
+  copy the smod into `game/sunrise-native-mods/`, then `sunrise-launcher play
+  --trust-native-code --arg=--control --arg=--offscreen`: play rebuilds the project's
+  source into a fresh version dir **only when that copy differs from what the last
+  version dir installed** — editing the source alone changes nothing, and play
+  silently reuses the installed dir, which serves its own extracted `.so` and content
+  (the stale-content trap, in its third shape after the ctl-launch and
+  native-mods-copy variants). The control socket comes up from the same launch with
+  `--arg=--control`, so one command both installs and scripts. `sunrise-ctl launch`
+  skips the install step entirely (stale content) and resolves the game home from
+  `$SUNRISE_HOME` — unset, saves land beside the working directory.
+- **ctl quirks, round two.** `tp` surfaces you to terrain (for an exact coordinate use
+  the raw `tp @s X Y Z` command); `block`/`blocks` take space-separated coordinates,
+  not one string; `interact X Y Z [FACE]` right-clicks a position directly. And
+  `/gtceu fill` reaches the steam machines' tanks, which makes a machine test as
+  simple as setblock + fill + insert + take — no boiler rig required.
 
 ## The GitHub pre-release — published on the fork (2026-12-11)
 
@@ -183,8 +221,9 @@ energy/fluid hand-off.
 | `gtceu:lp_steam_forge_hammer` | GTM's two vanilla entries — **1 dripstone block → 4 pointed dripstone (600 ticks)** and **1 hay block → 9 wheat (400 ticks)**, both at 2 mB a tick. Same slots and tank. |
 | `gtceu:lp_steam_furnace` | the fifth machine's table is **empty here**: GTM registers nothing to `FURNACE_RECIPES` — the type maps vanilla `RecipeType.SMELTING`, whose map the port does not carry. It takes inputs and runs nothing; right-click refuses everything. |
 | `gtceu:lp_steam_rock_crusher` | likewise **empty**: its 15 GTM `MiscRecipeLoader` entries are `notConsumable` + fluid-data stone recipes that do not fit an item-in, item-out model. Refuses everything. |
-| `gtceu:iron_ore` | the one ore the slice carries; the recipe table also accepts vanilla `minecraft:iron_ore` (both are in `c:ores/iron` upstream). |
+| `gtceu:iron_ore` | the ore the slice started with; the recipe tables also accept vanilla `minecraft:iron_ore` (both are in `c:ores/iron` upstream). |
 | `gtceu:crushed_iron_ore` | the output item. |
+| The vein increment's ores | six ore blocks — `deepslate_{copper,chalcopyrite,pyrite,iron}_ore` (hardness 4.5/resistance 3, deepslate sounds) and the stone `tin_ore`, `cassiterite_ore` (3/3) — each pickaxe-mineable, correct-tool-for-drops, dropping itself; plus `crushed_<mat>_ore` for the five materials. Placed by the two ported veins (`src/worldgen.rs`: GTM's `VeinedVeinGenerator` as native feature types on an `underground_ores` biome modifier — copper in the deepslate layer y −40..10, cassiterite in the stone layer y 10..80, one vein per 3×3-chunk cell at the vein's true share of GTM's full pool). The macerator crushes an ore to **2** crushed ores (cassiterite's `ore(2,1)` to **4**) at EUt 2/400t, the forge hammer to **1** (cassiterite **2**) at 10t/EUt 16 doubled, and every form smelts straight to its ingot at the vanilla 200 ticks (cassiterite's ore two tin). The engine's own copper and iron ores ride the crushing tables. |
 | `gtceu:bronze_pipe_small_fluid` / `gtceu:bronze_pipe_normal_fluid` | the fluid-pipe increment: the two bronze fluid pipes as flowing blocks. Bronze's base **20 mB/t × the size multiplier** (SMALL ×2 → 40, NORMAL ×6 → 120), a tank of `throughput × 20` (**800 / 2400 mB**), an export pass every **5 ticks** giving out at most **half** the tank, split by each candidate's room with GTM's min-1 rule and the received face skipped (`FluidPipeBlockEntity.distributeFluid`). Candidates are the adjacent pipes and the steam-input machines; the boiler's own tank is never a target. Crafted from `bronze_plate` with a wrench and a hammer (GTM's `PipeRecipeHandler` vanilla fallbacks). |
 
 The machines carry their jar blockstates' rotations, their jar textures (idle and
@@ -207,7 +246,11 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
   the **other pipes** (the tiers and materials beyond the two bronze fluid pipes, the
   shutters and covers, the hazards, the multi-pipes — the bronze fluid pipes themselves
   are in, above, connection states included), covers, tools, circuits, the material system
-  (dusts, ingots, plates, fluids), worldgen and ore veins, the recycler/rotor-decomposition
+  (dusts, ingots, plates, fluids), the **other 46 ore veins** with their surface-rock
+  indicators and the crushed ore's GTM continuation (impure/purified/refined forms, the
+  washer–centrifuge–sifter–chemical routes, the EBF smeltings and the 14% byproduct
+  dusts — the slice's two veins, their ores, the crushing line's first step and the
+  direct smeltings are in, above), the recycler/rotor-decomposition
   recipes (`MaceratorLogic`), the rest of the steam machines (the LP/HP miners… — the
   furnace's and the rock crusher's empty recipe tables above included), the LV/MV/HV tiers
   above the slice, the battery buffers, transformers.
@@ -300,6 +343,20 @@ This jar still has no **cable** blockstate in the slice's reach, so EU stays dir
      recipe is the port's reconstruction (the jar ships no machine recipe JSON) in
      GTM's pipe-heavy fluid-machine shape. The engine's vanilla fluid flow refills the
      drained block, so the pump keeps drawing as GT's does.
+12. **The veins' noise, streams and frequency are stand-ins with GTM's shape.** The
+     engine gives a native feature no density-function registry and no noise evaluator,
+     so `src/worldgen.rs` carries a self-contained gradient noise at GTM's coordinate
+     scales and salts' roles (per-world like GTM's, but its exact values cannot match
+     any Minecraft run — the seed streams differ — while the band structure the
+     thresholds act on does not); each candidate position draws from its own
+     hash-seeded stream instead of GTM's sequential per-cube order (GTM re-seeds per
+     position anyway — "fully deterministic regardless of chunk order" — so the
+     distributions match, the chunk-order coupling does not survive footprint-scanned
+     placement); and each 3×3-chunk cell places the vein at its true share of GTM's
+     full per-layer pool (80/340, 80/860 over all 48 upstream vein files), leaving
+     barren the cells where GTM would have placed an ore this slice does not carry.
+     The algorithm, every constant and the draw orders are transcribed; the argument
+     is in the module header, SOURCE.md and VALIDATION §29.
 
 ## Judgments on reported observations (2026-12-11)
 

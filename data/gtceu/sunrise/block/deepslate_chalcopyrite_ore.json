@@ -1,0 +1,10 @@
+{
+  "template": "minecraft:deepslate",
+  "properties": {
+    "explosion_resistance": 3.0,
+    "hardness": 4.5,
+    "requires_tool": true,
+    "sounds": "minecraft:deepslate"
+  },
+  "item": true
+}

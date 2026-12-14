@@ -31,6 +31,15 @@ sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
 # and build with `--features jei` to restore the machine categories in game.
 # jei = { path = ".sunrise/sdk/api/builtin/jei", optional = true }
 
+# rustc's unexpected_cfgs expects the `jei` feature: both of its declarations
+# (the optional dependency here and sunrise-mod.toml's [dependencies]) stay
+# commented out until sunrise-org/sunrise-launcher#734 ships, so cargo never
+# knows the feature and rustc would warn on every build. Harmless once the
+# declarations return — the optional dependency defines the feature, and this
+# just agrees with it.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("jei"))'] }
+
 # Line-number tables in the release .so so a hung server thread's frames can
 # be resolved in a gdb backtrace (the freeze hunt); minimal size/speed cost.
 [profile.release]

@@ -1145,3 +1145,85 @@ creative screen's slot ids are not the menu numbering and a shift-click did not
 traverse as expected — automating grids and machine slots remains unsolved, as
 §26 recorded. The test world's inventory carries the verification seeds
 (bolts, ingots, a file, a crafting table) alongside the rig.
+
+## 29. The ore-vein increment — copper and tin reach survival (2026-12-14)
+
+Asked to "port vein-based ore gen". GTM's worldgen is datapack-driven (48 vein
+JSONs, `VeinedVeinGenerator`, a per-cell weighted lottery); the engine gives mods
+no density functions, no noise evaluator and no worldgen hooks beyond feature
+types, so the two overworld veins whose every ore the slice carries — `copper`
+(deepslate, y −40..10) and `cassiterite` (stone, y 10..80) — ported as native
+feature types (`src/worldgen.rs`) with the algorithm, constants and draw orders
+transcribed, plus the ore family's content (`tools/assemble_ores.py`: 6 ore
+blocks, 5 crushed items, 11 smeltings, the `c:ores` subtree) and the crushing
+table's new rows (`MACERATOR_ORES`, the hammer's ore entries). The three forced
+deviations — self-contained noise, per-position hash streams, the lottery sliced
+to the ported veins' true pool shares (80/340, 80/860 over all 48 upstream files)
+— are argued in the module header and SOURCE.md.
+
+- **Load**: zero refusals, zero warnings — after one caught bug. The first boot
+  warned `couldn't bind block tag c:ores/tin: missing required member`: the
+  engine treats a **plain tag member as required**, and my tin subtag listed the
+  engine's nonexistent `minecraft:tin_ore`, failing the subtag and cascading into
+  `c:ores` itself. Fixed (the subtag carries only `gtceu:tin_ore`; the engine's
+  real copper/iron ores stay mapped); the relaunch booted clean.
+- **Items**: all 11 new ids resolve through `/item replace` with their display
+  names ("Deepslate Chalcopyrite Ore" … "Crushed Cassiterite Ore").
+- **Worldgen, fresh chunks** (teleported to untouched terrain at 3000/3000,
+  ~1,274 chunks generated, `find-block` radius 64): every ore placed.
+  - The **copper vein's mix** over ~6,100 visible blocks: chalcopyrite 44.4% /
+    pyrite 17.0% / iron 16.5% / copper 16.4% against the file's 45.5/18.2/18.2/18.2
+    — the weighted pick faithful at scale. (A surface-level scan biased the first
+    read; the full-depth scan at y −20 settled it.)
+  - **Tin:cassiterite = 2517:1352 ≈ 65:35** against the 0.33 rare roll's 67:33.
+  - The **substrate rule holds**: deepslate variants only in deepslate (y −15..−22
+    samples), stone variants only in stone (y 4..8), none crossing.
+- **The macerator, live** (a carved test cell at 3000..3007, −20, 3000; the old
+  rig's spawn-area chunks no longer hold it — see below): one
+  `deepslate_copper_ore` in → **exactly 2** `crushed_copper_ore` out over 800
+  ticks burning 1,594 mb; one `cassiterite_ore` in → **exactly 4** out. The
+  count-threading glue (`macerator_result`'s tuple, both `finish_*` paths) works
+  for the default and the exceptional count alike; `/gtceu take` collected both.
+- **The forge hammer, live** (same cell): two `cassiterite_ore` → **4** crushed
+  (the `ore(2,1)` row at output_count 2), one `tin_ore` → **1** crushed, at
+  exactly 16 mB a tick over the doubled 20-tick operations.
+- **Smeltings**: file-verified like the dependency tree's — the strict loader
+  hard-fails any refusal, and a clean boot with all ingredient/result ids
+  resolving is the proof (§28's precedent); the furnace UI has no headless path.
+- **Runtime tests**: `cargo test` **72 passed, 0 failed** — the new worldgen suite
+  pins the streams and the noise against an independent Python transcription of
+  the same algorithm (splitmix64 draws, gradient-noise values, lattice zeros),
+  transcribes both vein files field-for-field, and checks the lottery's share,
+  the cell bounds, the gate stability, the weight walk and the Y guard; plus the
+  macerator-table and hammer-ore rows' counts/durations/rates.
+- **Gates**: `cargo sunrise-mod check` exit 0; `cargo sunrise-mod build` ✓;
+  `cargo fmt --check` clean and `cargo clippy --all-targets -- -D warnings` at
+  **0 warnings** — a newer toolchain's broadened lints (collapsible `if`/`if let`
+  pairs that are now let-chains, no-op `.as_deref()`s on `Option<&str>`, one
+  needless borrow, one `.then` closure) reached across the file; fixed
+  mechanically, and the gated `jei` feature is declared for rustc's
+  `unexpected_cfgs` in Cargo.toml (both its dependency declarations stay
+  commented out until launcher #734, so cargo never knows the feature exists).
+  Installed through the three-step loop — build, copy the smod into
+  `game/sunrise-native-mods/`, then `sunrise-launcher play --trust-native-code
+  --arg=--control --arg=--offscreen` — which rebuilds **only when that copy
+  differs from the installed version dir**: source edits alone made a play run
+  silently reuse the old install (version dir `native-814d486-ca98ae1e6683`,
+  the tag-fix build) until the copy was refreshed; the lint-fixed HEAD then
+  installed fresh as `native-814d486-c8d7bfd21dd6` and was smoke-tested there:
+  clean boot, 304 deepslate copper ores within radius 48 of the rig, and one
+  more macerator run — which also proved the halt rule, stopping at 400/800
+  when its tank ran dry and resuming after `/gtceu fill` to exactly **2**
+  crushed copper ore.
+
+**World note, found the hard way**: the boiler rig around (9, 68, 0) is **gone** —
+the spawn-area chunks read as ocean now (region files rewritten during a killed
+mid-join session on 2026-12-14 01:10–01:13; cause unproven, the terrain differs
+from every earlier section's screenshots). KobiSteve07's player data survived
+(inventory and position restored on the launcher relaunch). The verification rig
+for this increment is a fresh carved cell at (3000..3007, −20, 3000) in chunk-
+fresh terrain 3,000 blocks out; future machine work should rebuild wherever it
+stands rather than trust the old coordinates. Two smaller operational lessons
+joined notes.md: `sunrise-ctl`'s `tp` surfaces you to terrain (use the raw
+`/tp @s` command for exact coordinates), and `blocks`/`block` take space-separated
+coordinates, not one string.

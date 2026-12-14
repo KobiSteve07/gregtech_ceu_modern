@@ -41,18 +41,16 @@ use std::sync::{Arc, Mutex};
 use mod_api::{ClientHost, DrawContext, Identifier, ItemStack, Text};
 
 use jei::{
-    CategoryIcon, CategoryRegistration, FocusGroup, JeiPlugin, RecipeCategory,
-    RecipeLayoutBuilder, RecipeRegistration, RecipeSlot, RecipeTypeId, RegisteredRecipe,
-    TypedIngredient,
+    CategoryIcon, CategoryRegistration, FocusGroup, JeiPlugin, RecipeCategory, RecipeLayoutBuilder,
+    RecipeRegistration, RecipeSlot, RecipeTypeId, RegisteredRecipe, TypedIngredient,
 };
 
 use crate::runtime::{
     ALLOY_SMELTER_BRONZE_INGOTS, ALLOY_SMELTER_COPPER, ALLOY_SMELTER_EUT, ALLOY_SMELTER_TIN,
-    BRONZE_DUST_ITEM, BRONZE_INGOT_ITEM, COPPER_DUST_ITEM, CRUSHED_IRON_ORE, IRON_ORE,
-    MACERATOR_CRUSHED, MACERATOR_DURATION, MACERATOR_EUT, MIXER_BRONZE_DUST, MIXER_COPPER_DUST,
-    MIXER_DURATION, MIXER_EUT, MIXER_TIN_DUST, SIMPLE_STEAM_COMPRESSOR, SIMPLE_STEAM_CONVERSION,
-    SIMPLE_STEAM_EXTRACTOR, SIMPLE_STEAM_FORGE_HAMMER, SIMPLE_STEAM_RECIPES, TIN_DUST_ITEM,
-    VANILLA_IRON_ORE,
+    BRONZE_DUST_ITEM, BRONZE_INGOT_ITEM, COPPER_DUST_ITEM, MACERATOR_DURATION, MACERATOR_EUT,
+    MACERATOR_ORES, MIXER_BRONZE_DUST, MIXER_COPPER_DUST, MIXER_DURATION, MIXER_EUT,
+    MIXER_TIN_DUST, SIMPLE_STEAM_COMPRESSOR, SIMPLE_STEAM_CONVERSION, SIMPLE_STEAM_EXTRACTOR,
+    SIMPLE_STEAM_FORGE_HAMMER, SIMPLE_STEAM_RECIPES, TIN_DUST_ITEM,
 };
 
 // The machine blocks whose tabs carry the categories. The ids mirror the
@@ -93,10 +91,16 @@ impl Stats {
     /// The card's one-line statement: duration and rate.
     fn line(&self) -> String {
         match *self {
-            Stats::Steam { duration, mb_per_tick } => {
+            Stats::Steam {
+                duration,
+                mb_per_tick,
+            } => {
                 format!("{duration} t | {mb_per_tick} mB/t")
             }
-            Stats::Electric { duration, eu_per_tick } => {
+            Stats::Electric {
+                duration,
+                eu_per_tick,
+            } => {
                 format!("{duration} t | {eu_per_tick} EU/t")
             }
         }
@@ -186,7 +190,9 @@ impl RecipeCategory for MachineCategory {
                 if let Some(input) = data.inputs.first() {
                     builder.add_input_slot(7, 8).add_item_stack(input.clone());
                 }
-                builder.add_output_slot(65, 8).add_item_stack(data.output.clone());
+                builder
+                    .add_output_slot(65, 8)
+                    .add_item_stack(data.output.clone());
             }
             Layout::Two => {
                 if let Some(first) = data.inputs.first() {
@@ -195,7 +201,9 @@ impl RecipeCategory for MachineCategory {
                 if let Some(second) = data.inputs.get(1) {
                     builder.add_input_slot(7, 22).add_item_stack(second.clone());
                 }
-                builder.add_output_slot(65, 12).add_item_stack(data.output.clone());
+                builder
+                    .add_output_slot(65, 12)
+                    .add_item_stack(data.output.clone());
             }
         }
     }
@@ -339,8 +347,9 @@ impl JeiPlugin for GtceuJeiPlugin {
     fn register_recipes(&self, host: &dyn ClientHost, registration: &mut RecipeRegistration) {
         self.seed_icons(host);
 
-        // The macerator pair, shared by the LV and the steam machines: one iron
-        // ore in, two crushed iron ore out — GTM's whole table for this slice.
+        // The macerator's ore table, shared by the LV and the steam machines:
+        // every entry of `MACERATOR_ORES` — the counts ride along, so
+        // cassiterite's four show beside the default two.
         let ore_recipes = |steam: bool| {
             let stats = if steam {
                 Stats::Steam {
@@ -353,12 +362,12 @@ impl JeiPlugin for GtceuJeiPlugin {
                     eu_per_tick: MACERATOR_EUT,
                 }
             };
-            [IRON_ORE, VANILLA_IRON_ORE]
-                .into_iter()
-                .filter_map(|input| {
+            MACERATOR_ORES
+                .iter()
+                .filter_map(|(input, output, count)| {
                     Some(MachineRecipe {
                         inputs: vec![stack(host, input, 1)?],
-                        output: stack(host, CRUSHED_IRON_ORE, MACERATOR_CRUSHED)?,
+                        output: stack(host, output, *count)?,
                         stats,
                     })
                 })
@@ -402,7 +411,8 @@ impl JeiPlugin for GtceuJeiPlugin {
                     output,
                     stats: Stats::Steam {
                         duration: crate::runtime::STEAM_ALLOY_SMELTER_DURATION,
-                        mb_per_tick: ALLOY_SMELTER_EUT * crate::runtime::STEAM_ALLOY_SMELTER_CONVERSION,
+                        mb_per_tick: ALLOY_SMELTER_EUT
+                            * crate::runtime::STEAM_ALLOY_SMELTER_CONVERSION,
                     },
                 }],
             );

@@ -67,10 +67,12 @@ const TEMP_HOT: u32 = 0xFFE8_4B16;
 /// five simple steam machines and the steam macerator share `machine_2`; the
 /// mixer and the alloy smelter `machine_3`.
 fn machine_ui(block: &str) -> Option<MachineUi> {
-    let slot = |x: f32, y: f32| Some(ScreenSlot {
-        position: [x, y],
-        no_item_icon: None,
-    });
+    let slot = |x: f32, y: f32| {
+        Some(ScreenSlot {
+            position: [x, y],
+            no_item_icon: None,
+        })
+    };
     match block {
         BOILER => Some(MachineUi {
             gauge: Gauge::Boiler,
@@ -98,10 +100,12 @@ fn machine_ui(block: &str) -> Option<MachineUi> {
 /// A workable machine's screen: `two` puts one input and one output with the
 /// bar between, `three` stacks the two inputs and centres the output.
 fn workable(gauge: Gauge, two: usize) -> MachineUi {
-    let slot = |x: f32, y: f32| Some(ScreenSlot {
-        position: [x, y],
-        no_item_icon: None,
-    });
+    let slot = |x: f32, y: f32| {
+        Some(ScreenSlot {
+            position: [x, y],
+            no_item_icon: None,
+        })
+    };
     let (slots, arrow) = match two {
         2 => (
             vec![slot(35.0, 17.0), slot(119.0, 17.0)],
@@ -112,7 +116,11 @@ fn workable(gauge: Gauge, two: usize) -> MachineUi {
             [61.0, 33.0, 52.0, 10.0],
         ),
     };
-    MachineUi { gauge, slots, arrow: Some(arrow) }
+    MachineUi {
+        gauge,
+        slots,
+        arrow: Some(arrow),
+    }
 }
 
 impl MachineUi {
@@ -136,18 +144,24 @@ impl MachineUi {
                 let water = data.first().copied().unwrap_or(0).max(0) as f32;
                 let steam = data.get(1).copied().unwrap_or(0).max(0) as f32;
                 let temp = data.get(2).copied().unwrap_or(0).max(0) as f32;
-                self.tank(ctx, at(70.0, 26.0, 10.0, 54.0), STEAM_COLOR, steam / 16_000.0);
-                self.tank(ctx, at(83.0, 26.0, 10.0, 54.0), WATER_COLOR, water / 16_000.0);
+                self.tank(
+                    ctx,
+                    at(70.0, 26.0, 10.0, 54.0),
+                    STEAM_COLOR,
+                    steam / 16_000.0,
+                );
+                self.tank(
+                    ctx,
+                    at(83.0, 26.0, 10.0, 54.0),
+                    WATER_COLOR,
+                    water / 16_000.0,
+                );
                 // The temperature column: grey at the bottom of the fill to
                 // orange-red at its top, as GT's heat bar reads.
                 let h = 54.0 * (temp / 500.0).clamp(0.0, 1.0);
                 ctx.fill(at(96.0, 26.0, 10.0, 54.0), GAUGE_BACK);
                 if h > 1.0 {
-                    ctx.fill_gradient(
-                        at(97.0, 27.0 + 53.0 - h, 8.0, h - 1.0),
-                        TEMP_HOT,
-                        TEMP_COOL,
-                    );
+                    ctx.fill_gradient(at(97.0, 27.0 + 53.0 - h, 8.0, h - 1.0), TEMP_HOT, TEMP_COOL);
                 }
                 self.border(ctx, at(96.0, 26.0, 10.0, 54.0));
             }
@@ -155,8 +169,18 @@ impl MachineUi {
                 let water = data.first().copied().unwrap_or(0).max(0) as f32;
                 let steam = data.get(1).copied().unwrap_or(0).max(0) as f32;
                 let cycle = data.get(2).copied().unwrap_or(0).max(0) as f32;
-                self.tank(ctx, at(70.0, 26.0, 10.0, 54.0), STEAM_COLOR, steam / 16_000.0);
-                self.tank(ctx, at(83.0, 26.0, 10.0, 54.0), WATER_COLOR, water / 16_000.0);
+                self.tank(
+                    ctx,
+                    at(70.0, 26.0, 10.0, 54.0),
+                    STEAM_COLOR,
+                    steam / 16_000.0,
+                );
+                self.tank(
+                    ctx,
+                    at(83.0, 26.0, 10.0, 54.0),
+                    WATER_COLOR,
+                    water / 16_000.0,
+                );
                 // The cycle column: the pump's eighty-tick cycle, filling as
                 // the boiler's temperature does.
                 let frac = (cycle / 80.0).clamp(0.0, 1.0);
@@ -170,10 +194,7 @@ impl MachineUi {
             if duration > 0.0 {
                 let frac = (progress / duration).clamp(0.0, 1.0);
                 if frac > 0.0 {
-                    ctx.fill(
-                        at(bar[0], bar[1], bar[2] * frac, bar[3]),
-                        BAR_FILL,
-                    );
+                    ctx.fill(at(bar[0], bar[1], bar[2] * frac, bar[3]), BAR_FILL);
                 }
             }
         }
@@ -217,9 +238,7 @@ impl MenuScreenFactory for MachineScreenFactory {
             inventory_x: 8.0,
             ..Default::default()
         };
-        Some(MenuScreen::new(layout).with_draw(move |host, frame, ctx| {
-            ui.draw(host, frame, ctx)
-        }))
+        Some(MenuScreen::new(layout).with_draw(move |host, frame, ctx| ui.draw(host, frame, ctx)))
     }
 }
 

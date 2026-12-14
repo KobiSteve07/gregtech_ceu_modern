@@ -12,6 +12,8 @@ content archive and no `content_root` injection (the retired `.hnmod` used both)
 | `gtceu:lv_steam_turbine` | block + item | the same, with the turbine's own model |
 | `gtceu:lv_macerator` | block + item | the same, with the macerator's own model |
 | `gtceu:iron_ore` | block + item | `minecraft:stone`, hardness 3, drops itself, in `minecraft:mineable/pickaxe`, `c:ores` and `c:ores/iron` |
+| `gtceu:deepslate_{copper,chalcopyrite,pyrite,iron}_ore`, `gtceu:{tin,cassiterite}_ore` | block + item | the ore-vein increment's six: deepslate template hardness 4.5/resistance 3 with deepslate sounds, stone template 3/3, all pickaxe-mineable, correct-tool-for-drops, dropping themselves, in `c:ores` and their material's subtag |
+| `gtceu:crushed_{copper,chalcopyrite,pyrite,tin,cassiterite}_ore` | item | `minecraft:gunpowder` stack shape, the dull material set's crushed mask baked per material (GTM's colours) |
 | `gtceu:crushed_iron_ore` | item | `minecraft:gunpowder` stack shape, the dull material set's three layers |
 
 Tags: `minecraft:tags/block/mineable/pickaxe` (the four blocks), `c:tags/block/ores` (the
@@ -22,21 +24,22 @@ own `c:ores/iron` holds).
 
 | Tree | Files |
 |---|---|
-| `assets/gtceu/blockstates/` | 14 (`iron_ore`, the eleven machines with 8 variants each, the two bronze fluid pipes) |
-| `assets/gtceu/models/block/` | 37 (idle + active for the eleven machines in `machine/`, 1 ore model, the two pipes' core + six arm models each in `pipe/`) |
-| `assets/gtceu/models/item/` | 73 (32 tools + 6 tool ingredients + 16 material/component forms + 3 hulls + the 11 machine models + the 2 ore forms + the dependency tree's 2 baked bolt forms; the two pipe item forms are among the component forms, baked by the steam increment) |
-| `assets/gtceu/items/` | 73 (26.3 item definitions, one per item) |
-| `assets/gtceu/textures/` | 180 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures, the five-machine increment's 18 — ten front overlays, the extractor's and compressor's four top overlays and the four side overlays the face increment added, with the jar's animation data for the ones the jar animates — the pipe increment's baked `block/pipe/bronze_pipe_side.png`, and the dependency tree's 2 baked bolt masks; see [`SOURCE.md`](SOURCE.md)) |
-| `assets/gtceu/lang/` | 1 (`en_us.json`, 81 entries) |
-| `data/gtceu/sunrise/block/` | 14 |
-| `data/gtceu/sunrise/item/` | 58 (1 ore + 11 crafting components + 32 tools + 7 tool ingredients + 2 bolts + 7 alloy items; the two pipe item declarations are gone — the blocks' `"item": true` generates them) |
+| `assets/gtceu/blockstates/` | 21 (`iron_ore` + the ore-vein increment's six, the twelve machines, the two bronze fluid pipes) |
+| `assets/gtceu/models/block/` | 45 (idle + active for the twelve machines in `machine/`, 7 ore models, the two pipes' core + six arm models each in `pipe/`) |
+| `assets/gtceu/models/item/` | 84 (32 tools + 6 tool ingredients + 16 material/component forms + 3 hulls + the 11 machine models + the 2 ore forms + the dependency tree's 2 baked bolt forms + the vein increment's 6 ore block items and 5 crushed-ore items; the two pipe item forms are among the component forms, baked by the steam increment) |
+| `assets/gtceu/items/` | 84 (26.3 item definitions, one per item) |
+| `assets/gtceu/textures/` | 185 PNGs (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures, the five-machine increment's 18 — ten front overlays, the extractor's and compressor's four top overlays and the four side overlays the face increment added, with the jar's animation data for the ones the jar animates — the pipe increment's baked `block/pipe/bronze_pipe_side.png`, the dependency tree's 2 baked bolt masks, and the vein increment's 5 crushed-ore bakes; see [`SOURCE.md`](SOURCE.md)) |
+| `assets/gtceu/lang/` | 1 (`en_us.json`, 92 entries) |
+| `data/gtceu/sunrise/block/` | 21 |
+| `data/gtceu/sunrise/item/` | 63 (7 ores + 11 crafting components + 32 tools + 7 tool ingredients + 2 bolts + 7 alloy items; the two pipe item declarations are gone — the blocks' `"item": true` generates them) |
 | `data/gtceu/sunrise/menu/` | 3 (the machine menu types: `machine_{1,2,3}`, slots 1/2/3 with 3 data slots each) |
-| `data/gtceu/loot_table/blocks/` | 14 (26.3 `"condition"` shape) |
-| `data/gtceu/recipe/` | 64 (the 12 machine recipes below + 32 tool recipes + 6 alloy recipes + the 2 pipe recipes + the dependency tree's 12: plates, rods, bolts and screws in both metals, the copper/tin dust smeltings and the two hulls) |
+| `data/gtceu/loot_table/blocks/` | 21 (26.3 `"condition"` shape) |
+| `data/gtceu/recipe/` | 75 (the 12 machine recipes below + 32 tool recipes + 6 alloy recipes + the 2 pipe recipes + the dependency tree's 12: plates, rods, bolts and screws in both metals, the copper/tin dust smeltings and the two hulls + the vein increment's 11: six `smelt_<ore>_to_ingot` and five `smelt_crushed_<mat>_ore_to_ingot`) |
 | `data/gtceu/tags/item/crafting_tools/` | 6 (`file`, `hammer`, `screwdriver`, `mortar`, `wrench`, `saw`) |
 | `data/gtceu/tags/item/pistons.json` | 1 (the `#gtceu:pistons` tag GT's steam-machine recipes use) |
+| `data/gtceu/worldgen/` | 4 (the two configured features naming the mod's native vein feature types, and their placed features) |
 | `data/minecraft/tags/block/mineable/` | 1 |
-| `data/c/tags/block/` | 2 |
+| `data/c/tags/block/` | 7 (`ores` collecting one subtag per material: iron, copper, tin, chalcopyrite, pyrite, cassiterite) |
 | `sunrise-mod.toml` | the manifest (`api = "0.2"`, `side = "both"`, `capabilities = ["registries"]`, `[native]` pin) |
 
 `tools/assemble_content.py` wrote the machine/ore content (it targeted the retired
@@ -45,8 +48,9 @@ files; `python3 tools/assemble_content.py --check` fails if the tree is not what
 jar gives. `tools/assemble_tools.py` wrote the tool progression,
 `tools/assemble_alloy.py` the bronze alloying increment, `tools/assemble_steam.py`
 the steam-tier increment, `tools/assemble_steam_alloy.py` the steam alloy smelter,
-`tools/assemble_steam_machines.py` the five simple steam machines and
-`tools/assemble_pipes.py` the bronze fluid pipes (all re-runnable).
+`tools/assemble_steam_machines.py` the five simple steam machines,
+`tools/assemble_parts.py` the dependency tree, `tools/assemble_ores.py` the ore-vein
+increment's content and `tools/assemble_pipes.py` the bronze fluid pipes (all re-runnable).
 
 ## Crafting recipes
 
@@ -386,12 +390,61 @@ the pump's `facing` names — put the pipe against the front, and rotate the pum
 a wrench until its front points at the pipe. Water is drawn from the block directly
 below.
 
+## The ore-vein increment (2026-12-14)
+
+GTM's datapack-driven ore worldgen, ported far enough to make copper and tin
+survival-obtainable — the gate every earlier increment's recipe tree stopped at.
+`tools/assemble_ores.py` writes the content; `src/worldgen.rs` carries the generator.
+
+- **The six ore blocks** — `TagPrefix.ORES`' naming (`<prefix><mat>_ore`, deepslate
+  ones prefixed): `deepslate_{copper,chalcopyrite,pyrite,iron}_ore` (hardness 4.5,
+  deepslate sounds) and the stone `tin_ore`, `cassiterite_ore` (hardness 3). Neither
+  variant family is a `doubleDrops` type upstream, so all six process identically.
+  The models are GT's composite ore flattened to substrate cube + two dull-mask
+  layers, per substrate.
+- **The five crushed ores** — `crushed_<mat>_ore` for copper, chalcopyrite, pyrite,
+  tin and cassiterite: the jar's only crushed mask (the dull set's) baked per
+  material under GT's own colours (`ElementMaterials` copper/tin,
+  `FirstDegreeMaterials` chalcopyrite/pyrite/cassiterite).
+- **The crushing line** — `OreRecipeHandler`'s numbers, table-driven in
+  `src/runtime.rs`: the macerator's `macerate_<mat>_ore_to_crushed_ore` at EUt 2 /
+  400 ticks with `oreMultiplier × 2` outputs (cassiterite's `ore(2, 1)` makes it
+  four), the forge hammer's `hammer_<mat>_ore_to_crushed_ore` at 10 ticks / EUt 16
+  doubled to 20/16 with `oreMultiplier` outputs, and the direct smeltings
+  (`smelt_<ore>_to_ingot` at 200t/0.7 xp — cassiterite two tin ingots — and
+  `smelt_crushed_<mat>_ore_to_ingot` at the hardcoded 0.5). The engine's own
+  worldgen copper and iron ores map onto the same outputs the way
+  `minecraft:iron_ore` always has; the engine registers no tin ore.
+- **The two veins** — `copper` (deepslate layer, y −40..10, chalcopyrite 5 / iron 2
+  / pyrite 2 / copper 2, no rare mix) and `cassiterite` (stone layer, y 10..80,
+  tin 4, rare cassiterite at 0.33), transcribed field-for-field from the jar's
+  `data/gtceu/gtceu/ore_vein/*.json`. `src/worldgen.rs` implements GTM's
+  `VeinedVeinGenerator` as two native feature types — the 3-chunk grid, the
+  `ceil(size/2)` cube, the toggle/ridged density gates, the edge roundoff, the
+  richness clamp, the weighted ore pick and the substrate rule — with the cell's
+  lottery gated at the vein's true share of GTM's full pool (80/340 deepslate,
+  80/860 stone, summed over all 48 upstream vein files), so the ported veins keep
+  GTM's density in a world missing the other 46. A biome modifier attaches both to
+  `#minecraft:is_overworld`'s `underground_ores` step. The deviations (self-contained
+  noise standing in for vanilla's per-world `Noises`, per-position hash streams in
+  place of GTM's sequential per-cube draws) are documented in the module and
+  VALIDATION §29.
+- **The tags** — `c:ores` now collects six material subtags. One hard-won lesson:
+  the loader treats a plain tag member as *required*, so the tin subtag carries only
+  the GT block — the engine has no `minecraft:tin_ore`, and an unresolvable member
+  failed the whole subtag and cascaded into `c:ores` itself.
+
 ## What is not there
 
 No GUI textures (the screens draw plain fills over the default panel), no emissive
 overlays (26.3 has no `forge_data` block light), no material tint on blocks (a content
 block cannot name a tint source), and none of the mod's other 1,555 blockstates or
-2,700 items. Of the
+2,700 items. Of the ore worldgen: the **other 46 veins** are not carried (their ores'
+items and processing lines are not declared either), and with them the surface-rock
+**indicators** (config-gated cosmetics), the crushed ore's GTM continuation (impure /
+purified / refined forms, the washer–centrifuge–sifter–chemical routes and the EBF
+smeltings — the slice ends at direct smelting, as ever), and the macerator's 14%
+byproduct dusts. Of the
 tools: the **power tools** (drills, wrenches, buzzsaws, chainsaws) are not carried —
 they need the EU-charged-item and power-unit system this slice does not carry — and
 the **crowbar** waits on its dye-only recipe. The reasons and the model rewrites are
