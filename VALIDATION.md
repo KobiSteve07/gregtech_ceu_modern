@@ -1053,3 +1053,95 @@ launch. The game was restored to the working pre-increment build (backup kept at
 When #734 ships, reinstalling is: copy `target/sunrise-mod/gtceu.smod` over
 `~/.local/share/sunrise/game/sunrise-native-mods/gtceu.smod`, `native-build`,
 then verify the categories beside the machine screens in game.
+
+## 28. The recipe dependency tree — every item an obtaining route, as far as GTM allows (2026-12-13)
+
+Asked to "port the recipe dependency tree for items without recipes, and add
+recipes for the respective machines (for example, plates can't be made with the
+forge hammer right now, nor can dust be made with the macerator)". The survey
+first: of the 56 declared items, the whole tool line stalled on `*_plate`,
+`*_rod`, `*_screw` (no route anywhere), the LV machines and turbine stalled on
+their components, and — found on reading the recipe files rather than guessed —
+**nothing wrote the hulls either**, while every steam machine's recipe reads
+`bronze_hull`. CONTENT.md had flagged the components as "creative-mode
+ingredients until that lands"; this is that landing, as far as the slice's
+machines allow. `tools/assemble_parts.py` writes it, every entry transcribed:
+
+- **Plates** — `MaterialRecipeHandler.processIngot`'s GENERATE_PLATE branch
+  registers three routes; the slice takes the two its machines allow: the
+  vanilla shaped `plate_<mat>` (`"h"`,`"I"`,`"I"` — hammer over two ingots) and
+  the forge hammer's `hammer_<mat>_to_plate` (**3 ingots → 2 plates**, EUt 16,
+  duration the material's mass — `GTElements` iron 26+30 = 56 ticks, bronze's
+  component average (118+3×63)/4 = 76). The bender's route needs a machine the
+  slice does not carry. The hammer route joins `SIMPLE_STEAM_RECIPES` doubled
+  (112/152 ticks at 16 mB), unit-tested, and the JEI category inherits it from
+  the same table — listed equals runnable, still.
+- **Rods** — the same method's `stick_<mat>` shaped recipe (`"f "`,`" X"`);
+  the extruder variant is out of slice.
+- **Bolts** — `PartsRecipeHandler`'s `bolt_saw_<mat>` (`"s "`,`" X"` — saw and
+  a rod, **two bolts out**). The bolts are this increment's two new items,
+  baked from the jar's metallic mask pair under `bake_mask` with GT's own
+  colours; the cutter's rod→bolt×4 needs its machine.
+- **Screws** — `PartsRecipeHandler`'s `screw_<mat>` (`"fX"`,`"X "` — file over
+  two bolts); the lathe's bolt→screw is out of slice. This is what finally makes
+  the **wire cutters** craftable — their recipe has read `*_screw` all along.
+- **Smeltings** — `MaterialRecipeHandler`'s INGOT branch `smelt_<mat>_to_ingot`
+  (dust → ingot, vanilla 200 ticks): copper and tin qualify (non-magnetic, no
+  blast temperature); iron's blast temperature sends it to the EBF, and the
+  slice's iron arrives by the vanilla furnace's own ore smelting. Bronze shipped
+  its own with the alloy increment.
+- **Hulls** — `MetaTileEntityLoader`'s `"PPP"`,`"PhP"`,`"PPP"` bronze-plate
+  casing and the bricked variant's vanilla-brick bottom row. With these, the
+  whole steam-machine line is survival-craftable once metals are seeded.
+
+**The macerator's dust, answered from the source**: GTM 7.0.2 registers no
+metal-dust maceration at all — its macerator dusts are stone, quartz sand,
+cocoa and wood dusts (`VanillaStandardRecipes`; none carried as items), and
+metal dusts are born from the mortar's grind, the mixer and the crushing line,
+not from smashing ingots (pre-7.x GTCE's behaviour). The ore line's
+`crushed_ore → impure_dust` continuation needs items the slice does not
+declare, so `crushed_iron_ore` ends here; `macerator_output`'s doc now says so
+verbatim. The furnace's and rock crusher's tables stay empty, as §27 recorded.
+
+**Still creative-only, each behind a gate named in the source**: the LV electric
+motor, piston and machine hull (assembler-only recipes — `ComponentRecipes`,
+`MachineRecipeLoader`; the piston's also want steel), the basic electronic
+circuit (the circuit assembler's board/resistor chain, `CircuitRecipes:1011`),
+the tin rotor (`processRotor`'s shaped recipe wants a **ring**, and rings are
+extruder-only — `PartsRecipeHandler:382`), the tin cable (its shaped recipe
+wants a **tin plate**, which the item registry does not declare —
+`WireRecipeHandler:129`). The first copper/tin needs an ore: worldgen remains
+the missing increment, so those two metals stay seeded until it lands.
+
+**The strict loader earned its keep**: the first launch of the increment
+crashed the client — `bolt_*.json refused: invalid ingredient:
+"#gtceu:crafting_tools/saw"` — the saw tag had never been declared (the tool
+writer emits tags only for symbols earlier recipes consumed). `assemble_parts.py`
+now writes `crafting_tools/saw.json` itself; the relaunch loaded all 64 recipe
+files clean.
+
+**#734's shape, in production**: the launcher passes `--extern
+…/libjei.so` from the *manifest* declaration alone — cargo features do not sway
+it — so the stamped identity carries `jei=<digest>` and the same-build check
+(`workspace.rs:611`) rejects the build even with the code gated off. Both
+declarations (Cargo.toml's path dep, the manifest's `[dependencies]`) therefore
+sit commented out, and the plugin module sits behind the matching `jei` cargo
+feature: a default build compiles nothing JEI-wise and links nothing built-in —
+`readelf -d` on the installed `.so` shows engine libraries only, zero `jei`
+references — and `play` **built, verified and installed it**: version dir
+`native-814d486-61517741a09a`, world up, screen `playing`. When #734 ships,
+uncommenting the two declarations and building with `--features jei` is the
+whole re-enablement (`cargo check --features jei` passes on the gated tree
+today).
+
+**Gates**: `cargo test` 59/59 (new: the forge hammer's two metal entries, their
+counts/durations/rates, and the neighbouring tables staying untouched);
+`cargo sunrise-mod check` exit 0; `cargo sunrise-mod build` ✓. **In game**: all
+64 recipes load (the loader hard-fails on any refusal, so a clean boot is the
+proof); `give gtceu:iron_bolt`/`bronze_bolt` resolve and show in the inventory.
+The craft-and-run demo itself waits on a real mouse: `click-slot` reaches *some*
+UI this session (a creative-screen left click moved the carried stack) but the
+creative screen's slot ids are not the menu numbering and a shift-click did not
+traverse as expected — automating grids and machine slots remains unsolved, as
+§26 recorded. The test world's inventory carries the verification seeds
+(bolts, ingots, a file, a crafting table) alongside the rig.

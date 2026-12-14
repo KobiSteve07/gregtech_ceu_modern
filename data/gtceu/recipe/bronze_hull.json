@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "redstone",
+  "key": {
+    "h": "#gtceu:crafting_tools/hammer",
+    "P": "gtceu:bronze_plate"
+  },
+  "pattern": [
+    "PPP",
+    "PhP",
+    "PPP"
+  ],
+  "result": {
+    "id": "gtceu:bronze_hull"
+  }
+}

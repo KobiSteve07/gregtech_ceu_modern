@@ -33,9 +33,16 @@ game = "26.3"
 sunrise = "814d486a73389a36d02a4e5b1e04e43edd13a439"
 mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
 
-[dependencies]
 # The recipe-viewing add-on link: JEI ships with the engine as a built-in
-# extra (default off). Declared optional so the mod installs and runs without
-# it; with JEI off its plugins event never posts and the machine categories
-# simply do not appear. The version is the built-in's own.
-jei = { version = "^26.3.0", optional = true }
+# extra (default off). The plugin module (src/machine_jei.rs) sits behind the
+# matching `jei` cargo feature (Cargo.toml), so a default build compiles
+# nothing JEI-wise and links no built-in. The declaration the builder requires
+# for a linked build stays commented out until sunrise-org/sunrise-launcher#734
+# ships: the installed launcher's verification demands every dependency
+# identity the build records to have a record row from the same build, and a
+# built-in never gets one — optional or not, the identity carries `jei=` and
+# the check fails (invalid native SDK output, workspace.rs:611). When #734 is
+# fixed, uncomment both lines and build with `--features jei`:
+#
+# [dependencies]
+# jei = { version = "^26.3.0", optional = true }

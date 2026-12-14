@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "s": "#gtceu:crafting_tools/saw",
+    "X": "gtceu:bronze_rod"
+  },
+  "pattern": [
+    "s ",
+    " X"
+  ],
+  "result": {
+    "id": "gtceu:bronze_bolt",
+    "count": 2
+  }
+}

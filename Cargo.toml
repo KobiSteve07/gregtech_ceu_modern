@@ -21,8 +21,15 @@ sunrise-mod-api = { path = ".sunrise/sdk/api/crates/sunrise-mod-api" }
 # `.sunrise/sdk/api/builtin/` is recognised by the native builder as a
 # built-in library link — it rewrites the path to the SDK's own staged copy —
 # and the mod id must also appear in sunrise-mod.toml's [dependencies]
-# (E_BUILTIN_DEP_UNDECLARED otherwise).
-jei = { path = ".sunrise/sdk/api/builtin/jei" }
+# (E_BUILTIN_DEP_UNDECLARED otherwise, which is why both declarations live or
+# die together). Optional, so the implicit `jei` cargo feature gates the
+# plugin module (src/machine_jei.rs) out of a default build; `--features jei`
+# compiles it. Both stay commented out until sunrise-org/sunrise-launcher#734
+# ships: the installed launcher cannot verify any build whose identity links a
+# built-in — optional or not — so a declared link makes the mod uninstallable
+# today. When the fix lands, uncomment this line and the manifest's together
+# and build with `--features jei` to restore the machine categories in game.
+# jei = { path = ".sunrise/sdk/api/builtin/jei", optional = true }
 
 # Line-number tables in the release .so so a hung server thread's frames can
 # be resolved in a gdb backtrace (the freeze hunt); minimal size/speed cost.

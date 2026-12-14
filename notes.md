@@ -60,30 +60,53 @@ stays as a fallback). Operational notes for the Sunrise side, learned the hard w
   resolved at startup. The overlay draws beside any screen with slots or a menu —
   the inventory, containers, the machine screens — with page arrows and an
   Ingredient Filter box (`@gtceu` filters to this mod's items); it indexes recipes
-  through the same `recipes_of_type` table, so the 52 files of `data/gtceu/recipe/`
+  through the same `recipes_of_type` table, so the 64 files of `data/gtceu/recipe/`
   are browsable; the machines' processing tables were runtime constants until the
   JEI plugin landed (below). ctl's synthetic screen clicks and character taps do
   not reach screen input (widget focus works, slot and page clicks and typing do
   not) — browsing recipe pages needs a real mouse in the headed window. See
   VALIDATION §26.
-- **Machine categories as a JEI plugin — written, gated by an upstream launcher
-  bug.** `src/machine_jei.rs` registers one category per machine whose table the
-  slice carries (LV macerator, LV mixer, steam macerator, steam alloy smelter,
-  extractor, compressor, forge hammer), every entry read from the same runtime
-  table the machine ticks against, so a listed recipe is always a runnable one.
-  The wiring is the sanctioned add-on shape: a path dependency on the SDK's
-  `builtin/jei` crate (the builder links `libjei.so` dynamically, `$ORIGIN`
-  rpath), an optional `[dependencies] jei` in the manifest, and a `#[subscribe]`
-  listener for `RegisterJeiPluginsEvent`. `cargo sunrise-mod check`/`build` pass;
-  **the installed launcher cannot install it**: its build verification requires
-  every linked dependency's identity to come from the same build, and built-ins
-  are never compiled inside a mod build (`workspace.rs:611`, still on upstream
-  main) — filed as sunrise-org/sunrise-launcher#734 with the full diagnosis.
-  Required-declaration spelling fails earlier ("requires missing mod jei"). The
-  engine itself supports the link (its `dependencies.rs` tests cover third-party
-  mods depending on built-ins). Until the launcher fix ships, the game runs the
-  pre-increment build; reinstall = copy `target/sunrise-mod/gtceu.smod` over the
-  game-level smod and `native-build` once #734 is resolved. See VALIDATION §27.
+- **Machine categories as a JEI plugin — written, gated behind a cargo feature
+  by an upstream launcher bug.** `src/machine_jei.rs` registers one category per
+  machine whose table the slice carries (LV macerator, LV mixer, steam macerator,
+  steam alloy smelter, extractor, compressor, forge hammer), every entry read from
+  the same runtime table the machine ticks against, so a listed recipe is always a
+  runnable one. The wiring is the sanctioned add-on shape: a path dependency on the
+  SDK's `builtin/jei` crate (the builder links `libjei.so` dynamically, `$ORIGIN`
+  rpath), a manifest declaration, and a `#[subscribe]` listener for
+  `RegisterJeiPluginsEvent`. **The installed launcher cannot install any build
+  whose identity links a built-in**: its verification requires every linked
+  dependency's identity to come from the same build, and built-ins are never
+  compiled inside a mod build (`workspace.rs:611`, still on upstream main) — filed
+  as sunrise-org/sunrise-launcher#734 with the full diagnosis. The launcher passes
+  `--extern jei` from the *manifest* declaration alone — cargo features do not
+  sway it — so a declared link is uninstallable even when the code is gated off.
+  Both declarations (Cargo.toml's path dep, the manifest's `[dependencies] jei`)
+  therefore sit **commented out**, and the plugin module sits behind the matching
+  `jei` cargo feature: default builds compile nothing JEI-wise, link no built-in,
+  and install and run through the launcher today (verified in production — the
+  installed `.so` lists no `libjei` in its `NEEDED`). When #734 ships: uncomment
+  both declarations and build with `--features jei`. The categories themselves are
+  inert until then (the extra's event never reaches a build that cannot link it).
+  See VALIDATION §27–28.
+- **The recipe dependency tree — every carried item now has an obtaining route as
+  far as GTM 7.0.2 allows** (`tools/assemble_parts.py`, VALIDATION §28). Plates
+  (`MaterialRecipeHandler`: hammer-shaped recipe + the steam forge hammer's table
+  entry, 3 ingots → 2 plates at the material's mass), rods (file + ingot), bolts
+  (saw + rod → 2, the two new items), screws (file + 2 bolts — which is what makes
+  the wire cutters craftable at last), the copper/tin dust smeltings, and both
+  hulls (`MetaTileEntityLoader`'s shaped casings — nothing had written them, and
+  every steam machine reads `bronze_hull`). With that, all 32 tools, the pipes and
+  the whole steam-machine line are survival-craftable once metals are seeded; the
+  first copper/tin still needs ore worldgen. Still creative-only, each behind a
+  machine the slice does not carry: motor/piston/machine hull (assembler), circuit
+  (circuit assembler chain), rotor (its shaped recipe wants a ring — extruder-only),
+  cable (wants a tin plate the registry does not declare). The engine's strict
+  recipe loader earned its keep: a missing `crafting_tools/saw` tag crashed the
+  client at boot, which is exactly the signal you want. In-game verified: clean
+  load of all 64 recipe files, both bolt items given and shown in the inventory;
+  the craft-and-run demo itself needs the user's real mouse (slot clicks still do
+  not reach UI input).
 - **Verified on Sunrise:** the hand-tool progression (32 tools + the mortar) and the
   bronze alloying chain — grind (ingot + mortar tag → dust), mix (3 copper dust + 1 tin
   dust → 4 bronze dust over 400 ticks at 8 EU/t, off turbine-transferred EU), and smelt

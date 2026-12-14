@@ -469,6 +469,46 @@ matches hand-tool hammers only: the forge hammer *machine's* own block item ends
 every machine it clicked (reported); `!is_machine(&held_id)` excludes it, as the
 mining hammer's exclusion always did.
 
+## The dependency tree — parts, smeltings and hulls (`tools/assemble_parts.py`)
+
+The increment that gave the slice's orphaned items their obtaining routes
+(VALIDATION §28). Twelve recipe files, two bolt items and the saw tag, every
+entry transcribed from the 7.0.2 source:
+
+| File | Source | Shape / numbers |
+|---|---|---|
+| `plate_{iron,bronze}.json` | `MaterialRecipeHandler.processIngot`, GENERATE_PLATE branch | `"h"`,`"I"`,`"I"` — hammer over two ingots (GT's `plate_<mat>`) |
+| `rod_{iron,bronze}.json` | same method, GENERATE_ROD branch (`stick_<mat>`) | `"f "`,`" X"` — file beside an ingot |
+| `bolt_{iron,bronze}.json` | `PartsRecipeHandler`, GENERATE_BOLT_SCREW branch (`bolt_saw_<mat>`) | `"s "`,`" X"` — saw and a rod, **2 bolts out** |
+| `screw_{iron,bronze}.json` | `PartsRecipeHandler` (`screw_<mat>`) | `"fX"`,`"X "` — file over **2 bolts** |
+| `smelt_{copper,tin}_dust_to_ingot.json` | `MaterialRecipeHandler`'s INGOT branch (`smelt_<id>_to_ingot`) | dust → ingot, the vanilla 200 ticks and 0 experience; only for the non-magnetic metals without a blast temperature |
+| `bronze_hull.json`, `bricked_bronze_hull.json` | `MetaTileEntityLoader`'s steam-machine section | `"PPP"`,`"PhP"`,`"PPP"` in bronze plates; the bricked one's bottom row vanilla bricks |
+| forge-hammer table entries (`src/runtime.rs`) | `MaterialRecipeHandler`, `hammer_<mat>_to_plate` | 3 ingots → 2 plates, EUt 16, duration the material's mass — iron 26+30 = 56 ticks (`GTElements` protons+neutrons), bronze's component average (118+3×63)/4 = 76 — doubled to 112/152 at 16 mB a tick for low pressure |
+
+The guards ride along as data facts, not code: all four recipes per metal exist
+upstream because iron and bronze both carry `EXT2_METAL` (plate, rod,
+bolt/screw) and neither has `NO_WORKING`/`NO_SMASHING`; the extruder, bender,
+cutter and lathe variants of each are named in the docs as the routes this
+slice's machines cannot run. The macerator gets **no** dust entries: GTM 7.0.2
+registers none for anything the slice carries (its macerator dusts are stone,
+quartz sand, cocoa and wood dusts), and `macerator_output`'s doc now says why.
+
+The two bolt textures are baked like the other ingredient masks —
+`item/material_sets/metallic/bolt{,_secondary}.png` from the jar through
+`bake_mask`, iron `0xeeeeee`/`0x979797`, bronze `0xffc370`/0x806752 (both
+materials' metallic icon set, `ElementMaterials`/`FirstDegreeMaterials`) — and
+the declarations, models and lang entries follow the alloy writer's shape
+(`minecraft:iron_ingot` template, one generated model each, "Iron Bolt" /
+"Bronze Bolt"). `crafting_tools/saw.json` is written here because the bolts are
+the saw tag's first consumer — the client's strict recipe loader crashed the
+boot on its absence, which is the tag's provenance test.
+
+Not carried, each behind a named gate (the full list is notes.md's): the
+motor/piston/machine-hull recipes (assembler-only), the circuit's
+board/resistor chain (circuit assembler), the rotor (its shaped recipe wants a
+ring — extruder-only), the cable (wants a tin plate the registry does not
+declare), and the first copper/tin itself (ore worldgen).
+
 ## What is not carried (and why)
 
 - The **GUI textures** (`gui/...` widget sprites behind `createUI`): the screens exist

@@ -18,10 +18,17 @@
 //! as `None` and JEI falls back to its default.
 //!
 //! Wiring: `Cargo.toml` path-depends on the SDK's built-in JEI crate (the
-//! native builder recognises that path and links the SDK's copy), and
-//! `sunrise-mod.toml` declares `jei` optional. [`crate::Mod`]'s `#[subscribe]`
-//! listener registers the plugin when JEI posts its `RegisterJeiPluginsEvent`;
-//! with the built-in extra disabled the event never posts and this stays inert.
+//! native builder recognises that path and links the SDK's copy), and the
+//! dependency is optional on both sides with this module behind the matching
+//! `jei` cargo feature, so a default build compiles nothing here and links no
+//! built-in — the shape the installed launcher can verify (its same-build
+//! dependency check rejects built-in links even when optional;
+//! sunrise-org/sunrise-launcher#734). `sunrise-mod.toml`'s declaration stays
+//! commented out until that fix ships; then `--features jei` with the
+//! declaration restored is the whole re-enablement. [`crate::Mod`]'s
+//! `#[subscribe]` listener registers the plugin when JEI posts its
+//! `RegisterJeiPluginsEvent`; with the built-in extra disabled the event never
+//! posts and this stays inert.
 //!
 //! Not carried: recipe catalysts (the U-key jump from a machine's own item to
 //! its category) — that phase gets no host either, and resolving the machine

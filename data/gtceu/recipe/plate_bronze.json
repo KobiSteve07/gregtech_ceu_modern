@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "h": "#gtceu:crafting_tools/hammer",
+    "I": "gtceu:bronze_ingot"
+  },
+  "pattern": [
+    "h",
+    "I",
+    "I"
+  ],
+  "result": {
+    "id": "gtceu:bronze_plate"
+  }
+}

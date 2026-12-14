@@ -132,7 +132,6 @@ checksum = "19fc433e8437a212d1b6f1e68c7824af3aed907da60afa994e7f542d18d12aa9"
 name = "gtceu"
 version = "0.2.0"
 dependencies = [
- "jei",
  "sunrise-mod-api",
 ]
 
@@ -141,16 +140,6 @@ name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
-
-[[package]]
-name = "jei"
-version = "26.3.0"
-dependencies = [
- "log",
- "serde",
- "serde_json",
- "sunrise-mod-api",
-]
 
 [[package]]
 name = "libc"

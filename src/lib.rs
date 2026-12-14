@@ -28,6 +28,7 @@
 //! find the tanks and the buffer where they expect them.
 pub mod runtime;
 
+#[cfg(feature = "jei")]
 mod machine_jei;
 mod machine_ui;
 
@@ -309,7 +310,10 @@ struct Mod;
 impl Hooks for Mod {
     /// Hand JEI the machine-category plugin when it posts its discovery event:
     /// with the built-in extra disabled the event never posts, and the port's
-    /// recipes simply do not appear beside the screens.
+    /// recipes simply do not appear beside the screens. Gated with the module
+    /// behind the `jei` cargo feature, so a default build neither compiles nor
+    /// links the plugin (see Cargo.toml).
+    #[cfg(feature = "jei")]
     #[subscribe]
     fn on_jei_plugins(&self, _: &mut dyn mod_api::ClientHost, event: &mut jei::RegisterJeiPluginsEvent) {
         event.register(std::sync::Arc::new(machine_jei::GtceuJeiPlugin::default()));

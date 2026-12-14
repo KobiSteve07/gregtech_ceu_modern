@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "f": "#gtceu:crafting_tools/file",
+    "X": "gtceu:bronze_ingot"
+  },
+  "pattern": [
+    "f ",
+    " X"
+  ],
+  "result": {
+    "id": "gtceu:bronze_rod"
+  }
+}

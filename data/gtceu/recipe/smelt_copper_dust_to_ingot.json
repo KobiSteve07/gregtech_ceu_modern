@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smelting",
+  "cookingtime": 200,
+  "experience": 0.0,
+  "ingredient": "gtceu:copper_dust",
+  "result": {
+    "id": "gtceu:copper_ingot"
+  }
+}

@@ -24,16 +24,16 @@ own `c:ores/iron` holds).
 |---|---|
 | `assets/gtceu/blockstates/` | 14 (`iron_ore`, the eleven machines with 8 variants each, the two bronze fluid pipes) |
 | `assets/gtceu/models/block/` | 37 (idle + active for the eleven machines in `machine/`, 1 ore model, the two pipes' core + six arm models each in `pipe/`) |
-| `assets/gtceu/models/item/` | 70 (32 tools + 6 tool ingredients + 16 material/component forms + 3 hulls + the 11 machine models + the 2 ore forms; the two pipe item forms are among the component forms, baked by the steam increment) |
-| `assets/gtceu/items/` | 70 (26.3 item definitions, one per item) |
-| `assets/gtceu/textures/` | 177 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures, the five-machine increment's 18 — ten front overlays, the extractor's and compressor's four top overlays and the four side overlays the face increment added, with the jar's animation data for the ones the jar animates — and the pipe increment's baked `block/pipe/bronze_pipe_side.png`; see [`SOURCE.md`](SOURCE.md)) |
-| `assets/gtceu/lang/` | 1 (`en_us.json`, 78 entries) |
+| `assets/gtceu/models/item/` | 73 (32 tools + 6 tool ingredients + 16 material/component forms + 3 hulls + the 11 machine models + the 2 ore forms + the dependency tree's 2 baked bolt forms; the two pipe item forms are among the component forms, baked by the steam increment) |
+| `assets/gtceu/items/` | 73 (26.3 item definitions, one per item) |
+| `assets/gtceu/textures/` | 180 (23 carried from the jar + 9 component bakes + 103 tool textures + the dust/ingot/mortar bakes, the machine overlays, the alloy smelter increment's 4 carried jar textures, the five-machine increment's 18 — ten front overlays, the extractor's and compressor's four top overlays and the four side overlays the face increment added, with the jar's animation data for the ones the jar animates — the pipe increment's baked `block/pipe/bronze_pipe_side.png`, and the dependency tree's 2 baked bolt masks; see [`SOURCE.md`](SOURCE.md)) |
+| `assets/gtceu/lang/` | 1 (`en_us.json`, 81 entries) |
 | `data/gtceu/sunrise/block/` | 14 |
-| `data/gtceu/sunrise/item/` | 56 (1 ore + 11 crafting components + 32 tools + 7 tool ingredients + 7 alloy items; the two pipe item declarations are gone — the blocks' `"item": true` generates them) |
+| `data/gtceu/sunrise/item/` | 58 (1 ore + 11 crafting components + 32 tools + 7 tool ingredients + 2 bolts + 7 alloy items; the two pipe item declarations are gone — the blocks' `"item": true` generates them) |
 | `data/gtceu/sunrise/menu/` | 3 (the machine menu types: `machine_{1,2,3}`, slots 1/2/3 with 3 data slots each) |
 | `data/gtceu/loot_table/blocks/` | 14 (26.3 `"condition"` shape) |
-| `data/gtceu/recipe/` | 51 (the 11 machine recipes below + 32 tool recipes + 6 alloy recipes + the 2 pipe recipes) |
-| `data/gtceu/tags/item/crafting_tools/` | 5 (`file`, `hammer`, `screwdriver`, `mortar`, `wrench`) |
+| `data/gtceu/recipe/` | 64 (the 12 machine recipes below + 32 tool recipes + 6 alloy recipes + the 2 pipe recipes + the dependency tree's 12: plates, rods, bolts and screws in both metals, the copper/tin dust smeltings and the two hulls) |
+| `data/gtceu/tags/item/crafting_tools/` | 6 (`file`, `hammer`, `screwdriver`, `mortar`, `wrench`, `saw`) |
 | `data/gtceu/tags/item/pistons.json` | 1 (the `#gtceu:pistons` tag GT's steam-machine recipes use) |
 | `data/minecraft/tags/block/mineable/` | 1 |
 | `data/c/tags/block/` | 2 |
@@ -77,10 +77,19 @@ Fidelity notes:
   circuit, basic integrated circuit, microchip processor). The port names the canonical
   member `gtceu:basic_electronic_circuit` directly; the other two are not carried.
 - The eight component items (`bronze_plate` … `basic_electronic_circuit`) are declared
-  with their real GregTech ids and inert vanilla templates, but they have **no survival
-  obtainability yet**: their own recipes chain into the material system (plates from
-  ingots, ingots from ore smelting) and the ore worldgen, neither of which this slice
-  carries. They are creative-mode ingredients until that lands.
+  with their real GregTech ids and inert vanilla templates. The dependency-tree
+  increment gave seven of the tree's nodes survival routes — plates (hammer-shaped
+  recipe and the steam forge hammer's table), rods, bolts and screws (the crafted
+  parts chains), the copper and tin ingots (dust smeltings) and both hulls (the
+  shaped bronze-plate recipes) — so every tool, the steam machines and the pipes are
+  craftable in survival once the metals are seeded. Still creative-only, each behind
+  a machine or world this slice does not carry: the LV electric motor, piston and
+  machine hull (assembler-only recipes, the piston's want steel), the basic electronic
+  circuit (the circuit assembler's board/resistor chain), the tin rotor (its shaped
+  recipe wants a ring, and rings are extruder-only) and the tin cable (its shaped
+  recipe wants a tin plate, which the item registry does not declare). The first
+  copper and tin itself needs an ore — worldgen is the missing increment; until it
+  lands those two metals are seeded in creative. Notes: VALIDATION §28.
 - Item models carry real GregTech textures from the 7.0.2 jar: the plate/rotor masks
   pre-tinted with GT's own bronze/tin colours, the motor/piston/circuit textures
   verbatim, the hull as an LV-casing cube. The runtime material-tint system itself is
@@ -92,8 +101,9 @@ Fidelity notes:
 
 32 tools — the 16 `GTToolType` hand tools (file, hammer, sword, pickaxe, shovel, axe,
 hoe, scythe, mining hammer, spade, saw, wrench, knife, butchery knife, screwdriver,
-wire cutter) in **bronze and iron** — plus the 7 ingredient items their recipes need
-(`bronze_/iron_{ingot,rod,screw}`, `iron_plate`). Everything is transcribed from the
+wire cutter) in **bronze and iron** — plus the 9 ingredient items their recipes need
+(`bronze_/iron_{ingot,rod,screw}`, `iron_plate`, and the dependency tree's
+`bronze_/iron_bolt`). Everything is transcribed from the
 7.0.2 jar, never invented; the provenance (recipe source, durability formula, template
 mapping, tint baking) is in [`SOURCE.md`](SOURCE.md).
 

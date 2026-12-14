@@ -458,9 +458,14 @@ macro_rules! simple_recipe {
 ///   doubled to 600 and 400. GTM's plate, block and raw-ore compressor
 ///   recipes need material items this slice does not carry, and
 ///   `stone_from_dust` and `ice_from_dust` need the stone and ice dusts.
-/// - the forge hammer's, `VanillaStandardRecipes`' two vanilla entries: the
-///   dripstone block and the hay block. The ore-forge hammer recipes need
-///   the ore processing line's items.
+/// - the forge hammer's: `VanillaStandardRecipes`' two vanilla entries (the
+///   dripstone block and the hay block) plus `MaterialRecipeHandler`'s
+///   `hammer_<mat>_to_plate` for the slice's two hammerable metals — three
+///   ingots into two plates at EUt 16 and a duration of the material's mass
+///   (`GTElements` iron 26 + 30 = 56 ticks; bronze has no element, so its
+///   component average (118 + 3×63)/4 = 76 ticks), all doubled here. The
+///   ore-forge hammer recipes still need the ore processing line's items
+///   (the impure dusts).
 /// - the furnace's and the rock crusher's tables are empty here: GTM
 ///   registers nothing to `FURNACE_RECIPES` at all — the type maps the
 ///   vanilla `RecipeType.SMELTING`, whose map the port does not carry — and
@@ -521,6 +526,11 @@ pub const SIMPLE_STEAM_RECIPES: &[(&str, &str, SimpleSteamRecipe)] = &[
         // -- the forge hammer: GTM's two vanilla entries, doubled -----------
     (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:dripstone_block", simple_recipe!("minecraft:pointed_dripstone", 1, 4, 600, 2)),
     (SIMPLE_STEAM_FORGE_HAMMER, "minecraft:hay_block", simple_recipe!("minecraft:wheat", 1, 9, 400, 2)),
+        // -- the forge hammer's plates: MaterialRecipeHandler's
+        // hammer_<mat>_to_plate, 3 ingots into 2 plates at EUt 16 and the
+        // material's mass in ticks, doubled ------------------------------
+    (SIMPLE_STEAM_FORGE_HAMMER, "gtceu:iron_ingot", simple_recipe!("gtceu:iron_plate", 3, 2, 112, 16)),
+    (SIMPLE_STEAM_FORGE_HAMMER, "gtceu:bronze_ingot", simple_recipe!("gtceu:bronze_plate", 3, 2, 152, 16)),
         // The furnace's and the rock crusher's tables are empty, as the docs
         // above say; their inputs match nothing.
 ];
@@ -1034,7 +1044,15 @@ pub fn steam_per_step(temperature: u32) -> i32 {
 }
 
 /// The macerator's output for an input item id, from the recipe table this
-/// slice carries: the iron ore family, and nothing else.
+/// slice carries: the iron ore family, and nothing else. GTM 7.0.2 gives the
+/// macerator no metal-dust recipe at all — the dusts it makes are stone,
+/// quartz sand, cocoa and wood dusts (`VanillaStandardRecipes`), none of
+/// which the slice carries as items, and a metal dust is born from a mortar's
+/// grind, the mixer, or the crushing line rather than from smashing an ingot
+/// (pre-7.x GTCE's behaviour). Within the slice the ore family is therefore
+/// all this machine does; the crushed ore itself ends here too, its GTM
+/// continuation (impure dusts, washing, the EBF) needing items the slice
+/// does not declare.
 #[must_use]
 pub fn macerator_output(input: &str) -> Option<&'static str> {
     match input {
@@ -1851,6 +1869,49 @@ mod tests {
             None,
             "the rock crusher's table is empty"
         );
+    }
+
+    #[test]
+    fn the_forge_hammer_hammers_the_two_metals_into_plates() {
+        let iron = simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "gtceu:iron_ingot")
+            .expect("GTM's hammer_iron_to_plate");
+        assert_eq!(iron.output, "gtceu:iron_plate");
+        assert_eq!(
+            (iron.input_count, iron.output_count),
+            (3, 2),
+            "three ingots into two plates, as the recipe builder carries"
+        );
+        assert_eq!(
+            (iron.duration, iron.mb_per_tick),
+            (112, 16),
+            "iron's mass (26 + 30 = 56 ticks) at EUt 16, doubled for low pressure"
+        );
+        let bronze =
+            simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "gtceu:bronze_ingot")
+                .expect("GTM's hammer_bronze_to_plate");
+        assert_eq!(bronze.output, "gtceu:bronze_plate");
+        assert_eq!((bronze.input_count, bronze.output_count), (3, 2));
+        assert_eq!(
+            (bronze.duration, bronze.mb_per_tick),
+            (152, 16),
+            "bronze's component average ((118 + 3×63)/4 = 76 ticks), doubled"
+        );
+        // The plates answer to no other machine's table, and the ingots mean
+        // nothing to the machines that are not the hammer:
+        assert_eq!(
+            simple_steam_recipe(SIMPLE_STEAM_COMPRESSOR, "gtceu:iron_ingot"),
+            None
+        );
+        assert_eq!(
+            simple_steam_recipe(SIMPLE_STEAM_FURNACE, "gtceu:bronze_ingot"),
+            None,
+            "the furnace's table is empty"
+        );
+        // And the hammering leaves the vanilla entries untouched:
+        let dripstone =
+            simple_steam_recipe(SIMPLE_STEAM_FORGE_HAMMER, "minecraft:dripstone_block")
+                .expect("GTM's dripstone entry");
+        assert_eq!((dripstone.output, dripstone.duration), ("minecraft:pointed_dripstone", 600));
     }
 
     #[test]
